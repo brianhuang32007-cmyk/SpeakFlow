@@ -80,8 +80,10 @@ when available.
 
 ## More in the dashboard
 
-- **Your own shortcut.** In the Shortcut card click Set, press the key you
-  want to hold, then click Save. Modifier keys and function keys work.
+- **Your own shortcut.** In the Shortcut card click Set, press one key or up
+  to three together, then click Save. It needs at least one modifier or
+  function key. Choose **Hold** to speak while the keys are down, or
+  **Toggle** to press once to start and again to finish.
 - **Floating button.** Turn it on in the Options card to get a small
   round button that stays on screen. Click it to start and stop dictating,
   drag it to move it.

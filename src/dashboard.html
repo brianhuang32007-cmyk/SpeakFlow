@@ -53,14 +53,16 @@
             <h2>Shortcut</h2>
             <span class="meta" id="keyMeta">Hold to talk</span>
           </header>
-          <div class="keycap-row">
-            <div class="keycap"><span id="keySide">right</span><b id="keyName">option</b></div>
-            <p class="note" id="keyNote">Hold it, speak, let go. The text lands where your cursor is.</p>
-          </div>
+          <div class="keycaps" id="keycaps"></div>
+          <p class="note" id="keyNote"></p>
           <div class="key-actions">
             <button class="pill key-btn" id="keySet">Set</button>
             <button class="pill key-btn primary" id="keySave" hidden>Save</button>
             <button class="pill key-btn" id="keyCancel" hidden>Cancel</button>
+            <div class="segmented mode-choice" id="modeChoice" role="radiogroup" aria-label="How the shortcut works">
+              <button class="seg" data-mode="hold" role="radio" title="Hold the keys while you speak">Hold</button>
+              <button class="seg" data-mode="toggle" role="radio" title="Press once to start, again to finish">Toggle</button>
+            </div>
           </div>
         </article>
 

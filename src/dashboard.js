@@ -15,7 +15,11 @@ const HUES = [
   { id: 'rose-amber', name: 'Blossom', colors: 'Rose and amber', a: '251, 113, 133', b: '251, 191, 36' },
 ];
 let recordingKey = false;  // Set was clicked: waiting for a key, or for Save
-let pendingKey = null;     // the key pressed while setting, not saved yet
+let pendingKey = null;     // the key or keys pressed while setting, not saved yet
+let pressed = [];          // ids of the keys in the combination being pressed
+const held = new Set();    // keys physically down right now
+let lastDownAt = 0;
+let keyRequest = 0;
 let keyError = false;
 
 const COPY_ICON =
@@ -60,7 +64,8 @@ function render() {
   // Hero
   const said = s.lastTranscript;
   let lead = 'Speak anywhere';
-  let line = `Hold ${hotkey.label}, then talk`;
+  const toggle = s.settings.mode === 'toggle';
+  let line = toggle ? `Press ${hotkey.label} to start and stop` : `Hold ${hotkey.label}, then talk`;
   let isSaid = false;
   if (s.dictation === 'recording') { lead = 'Listening'; line = 'Go ahead, I am listening'; }
   else if (s.dictation === 'transcribing') { lead = 'Transcribing'; line = 'Turning that into text'; }
@@ -104,24 +109,48 @@ function render() {
   $('loginToggle').disabled = !s.packaged;
   $('loginPill').classList.toggle('disabled', !s.packaged);
 
-  // Shortcut. Click Set, press the key to hold, then Save.
+  // Shortcut. Click Set, press one key or several together, then Save.
   const shown = recordingKey ? pendingKey : hotkey;
-  const words = shown ? shown.label.split(' ') : [];
-  const sided = words[0] === 'Left' || words[0] === 'Right';
-  $('keySide').textContent = !shown ? '' : sided ? words[0].toLowerCase() : '';
-  $('keyName').textContent = !shown ? 'press a key' : sided ? words.slice(1).join(' ').toLowerCase() : shown.label;
-  document.querySelector('.keycap').classList.toggle('recording', recordingKey);
+  const caps = [];
+  (shown ? shown.keys : ['']).forEach((label, i) => {
+    if (i) {
+      const plus = document.createElement('span');
+      plus.className = 'plus';
+      plus.textContent = '+';
+      caps.push(plus);
+    }
+    const words = label.split(' ');
+    const sided = words[0] === 'Left' || words[0] === 'Right';
+    const cap = document.createElement('div');
+    cap.className = 'keycap' + (label ? '' : ' empty');
+    const top = document.createElement('span');
+    top.textContent = sided ? words[0].toLowerCase() : '';
+    const name = document.createElement('b');
+    name.textContent = !label ? 'press keys' : sided ? words.slice(1).join(' ').toLowerCase() : label;
+    cap.append(top, name);
+    caps.push(cap);
+  });
+  $('keycaps').replaceChildren(...caps);
+  $('keycaps').classList.toggle('recording', recordingKey);
+  $('keyMeta').textContent = toggle ? 'Press to start and stop' : 'Hold to talk';
   $('keyNote').textContent = !recordingKey
-    ? 'Hold it, speak, let go. The text lands where your cursor is.'
+    ? (toggle
+      ? 'Press it once and speak. Press it again and the text lands where your cursor is.'
+      : 'Hold it, speak, let go. The text lands where your cursor is.')
     : keyError
-      ? 'That key would also type. Use Option, Command, Control, Shift or a function key.'
+      ? 'Add Option, Command, Control, Shift or a function key. A letter on its own would type.'
       : pendingKey
-        ? `Save to use ${pendingKey.label}, or press another key.`
-        : 'Press the key you want to hold.';
+        ? `Save to use ${pendingKey.label}, or press something else.`
+        : 'Press one key, or up to three together.';
   $('keySet').hidden = recordingKey;
   $('keySave').hidden = !recordingKey;
   $('keyCancel').hidden = !recordingKey;
   $('keySave').disabled = !pendingKey;
+  document.querySelectorAll('#modeChoice .seg').forEach((b) => {
+    const on = (b.dataset.mode === 'toggle') === toggle;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on);
+  });
 
   // AI clean-up
   const provider = s.ai.provider;
@@ -202,6 +231,8 @@ function render() {
 function startRecordingKey() {
   recordingKey = true;
   pendingKey = null;
+  pressed = [];
+  held.clear();
   keyError = false;
   api.dash.capture(true);
   render();
@@ -210,6 +241,8 @@ function stopRecordingKey() {
   if (!recordingKey) return;
   recordingKey = false;
   pendingKey = null;
+  pressed = [];
+  held.clear();
   keyError = false;
   api.dash.capture(false);
   render();
@@ -219,13 +252,25 @@ window.addEventListener('keydown', async (e) => {
   e.preventDefault();
   e.stopPropagation();
   if (e.code === 'Escape') return stopRecordingKey();
-  const info = await api.dash.keyInfo(e.code);
-  if (!recordingKey) return;
+  // Keys pressed while others are still down join the combination. A press
+  // after everything was released (or after a pause) starts a new one.
+  const now = Date.now();
+  if (!held.size || now - lastDownAt > 1500) { pressed = []; held.clear(); }
+  lastDownAt = now;
+  held.add(e.code);
+  if (!pressed.includes(e.code)) pressed.push(e.code);
+  const request = ++keyRequest;
+  const info = await api.dash.keyInfo(pressed.join('+'));
+  if (!recordingKey || request !== keyRequest) return; // a newer key press superseded this one
   if (info) { pendingKey = info; keyError = false; }
-  else keyError = true;
+  else { pendingKey = null; keyError = true; }
   render();
 }, true);
+window.addEventListener('keyup', (e) => { held.delete(e.code); }, true);
 window.addEventListener('blur', stopRecordingKey);
+document.querySelectorAll('#modeChoice .seg').forEach((b) => {
+  b.onclick = () => api.dash.set({ mode: b.dataset.mode });
+});
 $('keySet').onclick = startRecordingKey;
 $('keyCancel').onclick = stopRecordingKey;
 $('keySave').onclick = async () => {

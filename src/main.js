@@ -57,25 +57,44 @@ const MODELS = [
   },
 ];
 
-// Every key that can be the hold-to-talk key: modifier keys and function
-// keys. Letter and number keys are left out on purpose, since holding one
-// would also type it. Ids are the browser's KeyboardEvent.code names, so the
-// dashboard can report a pressed key directly; codes come from uiohook.
-const side = (name) => [isMac ? name : name.replace('Option', 'Alt').replace('Command', 'Windows key')];
+// Keys a shortcut can use. Ids are the browser's KeyboardEvent.code names, so
+// the dashboard can report pressed keys directly; codes come from uiohook.
+// "Safe" keys (modifiers and function keys) type nothing on their own.
+const side = (name) => (isMac ? name : name.replace('Option', 'Alt').replace('Command', 'Windows key'));
 const KEY_TABLE = {
-  AltRight: [3640, ...side('Right Option')],
-  MetaRight: [3676, ...side('Right Command')],
-  ControlRight: [3613, 'Right Control'],
-  ShiftRight: [54, 'Right Shift'],
-  AltLeft: [56, ...side('Left Option')],
-  MetaLeft: [3675, ...side('Left Command')],
-  ControlLeft: [29, 'Left Control'],
-  ShiftLeft: [42, 'Left Shift'],
+  AltRight: [3640, side('Right Option'), true],
+  MetaRight: [3676, side('Right Command'), true],
+  ControlRight: [3613, 'Right Control', true],
+  ShiftRight: [54, 'Right Shift', true],
+  AltLeft: [56, side('Left Option'), true],
+  MetaLeft: [3675, side('Left Command'), true],
+  ControlLeft: [29, 'Left Control', true],
+  ShiftLeft: [42, 'Left Shift', true],
+  Space: [57, 'Space', false],
 };
 [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88, 91, 92, 93, 99, 100, 101, 102, 103, 104, 105, 106, 107]
-  .forEach((code, i) => { KEY_TABLE['F' + (i + 1)] = [code, 'F' + (i + 1)]; });
+  .forEach((code, i) => { KEY_TABLE['F' + (i + 1)] = [code, 'F' + (i + 1), true]; });
+Object.entries({ A: 30, B: 48, C: 46, D: 32, E: 18, F: 33, G: 34, H: 35, I: 23, J: 36, K: 37, L: 38, M: 50,
+  N: 49, O: 24, P: 25, Q: 16, R: 19, S: 31, T: 20, U: 22, V: 47, W: 17, X: 45, Y: 21, Z: 44 })
+  .forEach(([letter, code]) => { KEY_TABLE['Key' + letter] = [code, letter, false]; });
+[11, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach((code, digit) => { KEY_TABLE['Digit' + digit] = [code, String(digit), false]; });
 
-const hotkeyInfo = (id) => KEY_TABLE[id] && { id, code: KEY_TABLE[id][0], label: KEY_TABLE[id][1] };
+// A shortcut is one to three keys pressed together, written "IdA+IdB". It
+// must include a safe key, so a letter alone can never be the shortcut.
+const MAX_COMBO = 3;
+function hotkeyInfo(id) {
+  const ids = [...new Set(String(id || '').split('+').filter(Boolean))];
+  if (!ids.length || ids.length > MAX_COMBO || !ids.every((k) => KEY_TABLE[k])) return null;
+  if (!ids.some((k) => KEY_TABLE[k][2])) return null;
+  // Safe keys first, so "Right Control + D" reads naturally.
+  ids.sort((a, b) => Number(KEY_TABLE[b][2]) - Number(KEY_TABLE[a][2]));
+  return {
+    id: ids.join('+'),
+    codes: ids.map((k) => KEY_TABLE[k][0]),
+    keys: ids.map((k) => KEY_TABLE[k][1]),
+    label: ids.map((k) => KEY_TABLE[k][1]).join(' + '),
+  };
+}
 // The three keys offered as one-click choices.
 const HOTKEYS = ['AltRight', 'MetaRight', 'ControlRight'].map(hotkeyInfo);
 
@@ -85,7 +104,7 @@ const LANGUAGES = [
   ['hi', 'Hindi'], ['pt', 'Portuguese'],
 ];
 
-const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', launchAtLogin: false, background: 'video', classicHue: 'cyan-orange', ai: 'off', floatingButton: false, floatingPos: null };
+const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', mode: 'hold', launchAtLogin: false, background: 'video', classicHue: 'cyan-orange', ai: 'off', floatingButton: false, floatingPos: null };
 
 // ----------------------------------------------------------------- settings
 
@@ -100,7 +119,8 @@ function loadSettings() {
   }
   if (!MODELS.some((m) => m.id === settings.model)) settings.model = DEFAULTS.model;
   if (settings.hotkey === 'CtrlRight') settings.hotkey = 'ControlRight'; // older name
-  if (!KEY_TABLE[settings.hotkey]) settings.hotkey = DEFAULTS.hotkey;
+  if (!hotkeyInfo(settings.hotkey)) settings.hotkey = DEFAULTS.hotkey;
+  if (settings.mode !== 'toggle') settings.mode = 'hold';
   if (!AI[settings.ai]) settings.ai = 'off';
 }
 
@@ -458,7 +478,8 @@ function sendToDashboard(channel, payload) {
 
 function applySettings(patch) {
   const clean = {};
-  if (KEY_TABLE[patch.hotkey]) clean.hotkey = patch.hotkey;
+  if (hotkeyInfo(patch.hotkey)) clean.hotkey = hotkeyInfo(patch.hotkey).id;
+  if (patch.mode === 'hold' || patch.mode === 'toggle') clean.mode = patch.mode;
   const aiChanged = AI[patch.ai] && patch.ai !== settings.ai;
   if (aiChanged) clean.ai = patch.ai;
   const floatChanged = typeof patch.floatingButton === 'boolean' && patch.floatingButton !== settings.floatingButton;
@@ -660,6 +681,7 @@ function pasteText(text) {
   };
   clipboard.writeText(text + ' ');
   setTimeout(() => {
+    ignoreKeysUntil = Date.now() + 250;
     uIOhook.keyTap(UiohookKey.V, [isMac ? UiohookKey.Meta : UiohookKey.Ctrl]);
   }, 60);
   setTimeout(() => {
@@ -699,17 +721,43 @@ async function handleResult(result) {
 
 // ----------------------------------------------------------- global hotkey
 
+// Keys currently held (code -> when it went down), and whether the shortcut
+// has already fired for this press, so key repeat cannot fire it twice.
+const keysDown = new Map();
+let shortcutFired = false;
+let heldByShortcut = false;   // a hold-mode dictation that ends when the keys lift
+let ignoreKeysUntil = 0;      // skip the Cmd/Ctrl+V we send ourselves when pasting
+
 function startHook() {
   if (hookRunning) return;
   const { uIOhook } = require('uiohook-napi');
   uIOhook.on('keydown', (e) => {
-    const hotkey = currentHotkey().code;
-    if (e.keycode === hotkey) startDictation();
-    // Any other key while holding means a normal shortcut, not dictation.
-    else if (state === 'recording') cancelDictation();
+    const now = Date.now();
+    if (now < ignoreKeysUntil) return;
+    keysDown.set(e.keycode, now);
+    const { codes } = currentHotkey();
+    if (!codes.includes(e.keycode)) {
+      // Any other key while holding means a normal shortcut, not dictation.
+      if (heldByShortcut && state === 'recording') { heldByShortcut = false; cancelDictation(); }
+      return;
+    }
+    const allDown = codes.every((c) => keysDown.has(c) && now - keysDown.get(c) < 3000);
+    if (!allDown || shortcutFired) return;
+    shortcutFired = true;
+    if (settings.mode === 'toggle') {
+      // Press once to start, press again to finish.
+      if (state === 'recording') stopDictation();
+      else startDictation();
+    } else {
+      startDictation();
+      heldByShortcut = state === 'recording';
+    }
   });
   uIOhook.on('keyup', (e) => {
-    if (e.keycode === currentHotkey().code) stopDictation();
+    keysDown.delete(e.keycode);
+    if (!currentHotkey().codes.includes(e.keycode)) return;
+    shortcutFired = false;
+    if (heldByShortcut) { heldByShortcut = false; stopDictation(); }
   });
   try {
     uIOhook.start();
@@ -754,7 +802,7 @@ function refreshTray() {
     if (!hookRunning) status = 'Waiting for Accessibility permission';
     else if (state === 'recording') status = 'Listening';
     else if (state === 'transcribing') status = 'Transcribing';
-    else status = `Ready. Hold ${hotkey.label} and speak`;
+    else status = settings.mode === 'toggle' ? `Ready. Press ${hotkey.label} to start and stop` : `Ready. Hold ${hotkey.label} and speak`;
   }
   tray.setToolTip('SpeakFlow: ' + status);
 
@@ -770,7 +818,7 @@ function refreshTray() {
     },
     { type: 'separator' },
     {
-      label: 'Hold to talk',
+      label: 'Shortcut key',
       submenu: (HOTKEYS.some((h) => h.id === hotkey.id) ? HOTKEYS : [...HOTKEYS, hotkey]).map((h) => ({
         label: h.label,
         type: 'radio',
@@ -896,9 +944,10 @@ ipcMain.handle('dash:state', () => dashboardState());
 ipcMain.on('dash:set', (_e, patch) => applySettings(patch || {}));
 // The dashboard reports a pressed key by its KeyboardEvent.code name.
 ipcMain.handle('dash:set-key', (_e, id) => {
-  if (!KEY_TABLE[id]) return false;
+  const info = hotkeyInfo(id);
+  if (!info) return false;
   capturingKey = false;
-  saveSettings({ hotkey: id });
+  saveSettings({ hotkey: info.id });
   return true;
 });
 ipcMain.handle('dash:key-info', (_e, id) => hotkeyInfo(id) || null);
@@ -988,12 +1037,12 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
       else if (sceneArgGiven()) settings.background = 'video';
       openDashboard();
       dashboard.webContents.once('did-finish-load', () => {
-        // --press CODE: click Set and press that key first, to picture the Save step.
+        // --press CODE or CODE+CODE: click Set and press those keys, to picture the Save step.
         const press = process.argv.indexOf('--press');
         if (press !== -1) {
           setTimeout(() => dashboard.webContents.executeJavaScript(
             "document.getElementById('keySet').click();"
-            + "window.dispatchEvent(new KeyboardEvent('keydown', { code: " + JSON.stringify(process.argv[press + 1]) + " }));"), 1500);
+            + process.argv[press + 1].split('+').map((code) => "window.dispatchEvent(new KeyboardEvent('keydown', { code: " + JSON.stringify(code) + " }));").join('')), 1500);
         }
         setTimeout(async () => {
           const image = await dashboard.webContents.capturePage();
