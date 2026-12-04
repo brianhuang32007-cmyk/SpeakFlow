@@ -115,6 +115,20 @@ const LANGUAGES = [
 
 const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', mode: 'hold', launchAtLogin: false, background: 'video', classicHue: 'cyan-orange', ai: 'off', aiConnected: { claude: false, gpt: false }, polish: false, floatingButton: false, floatingPos: null };
 
+// --------------------------------------------------------------------- log
+
+// A small activity log in the app's data folder, for tracing problems such as
+// text not reaching a text box. It records what happened and when, never the
+// words that were dictated.
+const logFile = () => path.join(app.getPath('userData'), 'speakflow.log');
+function log(event, details = {}) {
+  try {
+    const file = logFile();
+    try { if (fs.statSync(file).size > 300000) fs.writeFileSync(file, ''); } catch {}
+    fs.appendFileSync(file, new Date().toISOString() + ' ' + event + ' ' + JSON.stringify(details) + '\n');
+  } catch {}
+}
+
 // ----------------------------------------------------------------- settings
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -776,6 +790,8 @@ function noteFrontApp(force = false) {
   lastNotedAt = now;
   frontApp().then((id) => { if (id && !OWN_APPS.includes(id)) targetApp = id; });
 }
+// A click can be what brings an app forward, so look a moment after it.
+const noteFrontAppSoon = () => setTimeout(() => noteFrontApp(true), 350);
 
 const activate = (bundleId) => new Promise((resolve) => execFile('open', ['-b', bundleId], { timeout: 3000 }, () => resolve()));
 
@@ -786,11 +802,15 @@ function giveFocusBack() {
 }
 
 // Before typing a floating-button dictation, make sure your app is in front.
+// Only steps in when SpeakFlow itself is in front. If any other app is in
+// front, that is where you are, and the text goes there.
 async function returnToTargetApp() {
-  if (!isMac || !targetApp) return;
-  if ((await frontApp()) === targetApp) return;
+  if (!isMac) return { front: null, switched: false };
+  const front = await frontApp();
+  if (!OWN_APPS.includes(front) || !targetApp) return { front, switched: false };
   await activate(targetApp);
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  return { front, switched: true };
 }
 
 // Held from the moment recording starts until the text is typed, so macOS
@@ -810,6 +830,7 @@ function startDictation(source = 'hotkey') {
   }
   state = 'recording';
   dictationSource = source;
+  log('dictation-start', { source, mode: settings.mode });
   stayAwake(true);
   recordingStartedAt = Date.now();
   worker.webContents.send('worker:command', { type: 'start' });
@@ -836,7 +857,14 @@ function cancelDictation() {
   refreshTray();
 }
 
+// Puts the text where the cursor is: copy it, press Cmd/Ctrl+V, then put the
+// old clipboard back. Returns false when macOS has not allowed SpeakFlow to
+// press keys; the text is then left on the clipboard to paste by hand.
 function pasteText(text) {
+  if (!accessibilityGranted()) {
+    clipboard.writeText(text);
+    return false;
+  }
   const { uIOhook, UiohookKey } = require('uiohook-napi');
   // Remember what was on the clipboard so dictating does not wipe it.
   const saved = {
@@ -847,13 +875,25 @@ function pasteText(text) {
   clipboard.writeText(text + ' ');
   setTimeout(() => {
     ignoreKeysUntil = Date.now() + 250;
+    pasteEcho = [];
     uIOhook.keyTap(UiohookKey.V, [isMac ? UiohookKey.Meta : UiohookKey.Ctrl]);
-  }, 60);
+    // The listener should see the keystroke we just sent (3675 or 29, then 47).
+    setTimeout(() => frontApp().then((front) => log('paste-sent', { keysSeen: pasteEcho, frontNow: front })), 300);
+  }, 80);
   setTimeout(() => {
     if (!saved.image.isEmpty()) clipboard.writeImage(saved.image);
     else if (saved.text || saved.html) clipboard.write({ text: saved.text, html: saved.html });
     else clipboard.clear();
-  }, 800);
+  }, 1200);
+  return true;
+}
+
+// Whisper makes up a word or two when it is given silence or a very short
+// noise. These are not dictations and must not be typed.
+function isJunk(text, seconds) {
+  const bare = text.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').trim();
+  if (!bare) return true; // only punctuation, such as "."
+  return seconds < 1.6 && ['you', 'thank you', 'thanks for watching', 'bye'].includes(bare);
 }
 
 async function handleResult(result) {
@@ -862,7 +902,9 @@ async function handleResult(result) {
     return app.exit(result.error ? 1 : 0);
   }
   if (state !== 'transcribing') return;
+  if (!result.error && result.text && isJunk(result.text, result.seconds || 0)) result.text = '';
   if (result.error || !result.text) {
+    log('dictation-empty', { source: dictationSource, error: result.error || null, seconds: result.seconds });
     state = 'idle';
     stayAwake(false);
     refreshTray();
@@ -885,8 +927,14 @@ async function handleResult(result) {
   addHistory(text, result.seconds, Date.now(), { ms: result.ms, polishMs, model: settings.model });
   saveHistory();
   hideOverlay();
-  if (dictationSource === 'button') await returnToTargetApp();
-  pasteText(text);
+  const where = await returnToTargetApp();
+  const typed = pasteText(text);
+  log('paste', {
+    source: dictationSource, words: text.split(/\s+/).length, ms: result.ms, polishMs,
+    frontBefore: where.front, switchedTo: where.switched ? targetApp : null, target: targetApp,
+    typed, hookRunning,
+  });
+  if (!typed) showOverlay('error', 'Copied. Allow Accessibility to type', 4000);
   refreshTray();
 }
 
@@ -898,13 +946,14 @@ const keysDown = new Map();
 let shortcutFired = false;
 let heldByShortcut = false;   // a hold-mode dictation that ends when the keys lift
 let ignoreKeysUntil = 0;      // skip the Cmd/Ctrl+V we send ourselves when pasting
+let pasteEcho = [];           // key codes seen during that window, for the log
 
 function startHook() {
   if (hookRunning) return;
   const { uIOhook } = require('uiohook-napi');
   uIOhook.on('keydown', (e) => {
     const now = Date.now();
-    if (now < ignoreKeysUntil) return;
+    if (now < ignoreKeysUntil) { pasteEcho.push(e.keycode); return; } // our own paste keystroke
     noteFrontApp(); // typing tells us which app you are working in
     keysDown.set(e.keycode, now);
     const { codes } = currentHotkey();
@@ -925,7 +974,7 @@ function startHook() {
       heldByShortcut = state === 'recording';
     }
   });
-  uIOhook.on('mousedown', () => noteFrontApp());
+  uIOhook.on('mousedown', noteFrontAppSoon);
   uIOhook.on('keyup', (e) => {
     keysDown.delete(e.keycode);
     if (!currentHotkey().codes.includes(e.keycode)) return;
@@ -935,8 +984,10 @@ function startHook() {
   try {
     uIOhook.start();
     hookRunning = true;
+    log('hook-started');
   } catch (err) {
     console.error('Could not start the keyboard listener:', err.message);
+    log('hook-failed', { message: err.message });
   }
   refreshTray();
 }
@@ -1131,6 +1182,7 @@ ipcMain.on('dash:disconnect-ai', (_e, id) => disconnectAi(id));
 ipcMain.on('overlay:hover', () => noteFrontApp(true));
 ipcMain.on('overlay:press', () => {
   pillPressedAt = Date.now();
+  log('pill-press', { target: targetApp, appActiveMsAgo: becameActiveAt ? pillPressedAt - becameActiveAt : null });
   if (pillPressedAt - becameActiveAt < 800) giveFocusBack();
 });
 
@@ -1266,6 +1318,7 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
     });
     if (isMac) await systemPreferences.askForMediaAccess('microphone');
 
+    log('app-start', { version: app.getVersion(), packaged: app.isPackaged, accessibility: accessibilityGranted(), path: app.getAppPath() });
     tray = new Tray(trayIcon());
     createWorker();
     createOverlay();
@@ -1279,6 +1332,7 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
   app.on('second-instance', openDashboard);
   app.on('did-become-active', () => {
     becameActiveAt = Date.now();
+    log('became-active', { msAfterPillPress: pillPressedAt ? becameActiveAt - pillPressedAt : null });
     if (becameActiveAt - pillPressedAt < 1500) giveFocusBack();
   });
   app.on('activate', () => { if (!SELFTEST && !SHOT && !AITEST) openDashboard(); });
