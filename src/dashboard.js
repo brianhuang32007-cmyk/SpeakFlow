@@ -93,6 +93,17 @@ function render() {
   $('heroLine').classList.toggle('said', isSaid);
   $('heroLine').classList.toggle('long', line.length > 90);
 
+  // Background choice
+  const classic = s.settings.background === 'classic';
+  document.body.classList.toggle('bg-classic', classic);
+  window.speakflowScenes.setMode(classic ? 'classic' : 'video');
+  $('sceneBtn').hidden = classic;
+  document.querySelectorAll('#bgChoice .seg').forEach((b) => {
+    const on = (b.dataset.bg === 'classic') === classic;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on);
+  });
+
   // Toolbar
   $('copyLast').disabled = !said;
   $('accessBtn').hidden = !s.needsAccess;
@@ -199,6 +210,9 @@ function render() {
 
 $('micBtn').onclick = () => api.dash.toggle();
 $('sceneBtn').onclick = () => window.speakflowScenes.next();
+document.querySelectorAll('#bgChoice .seg').forEach((b) => {
+  b.onclick = () => api.dash.set({ background: b.dataset.bg });
+});
 $('sceneName').textContent = window.speakflowScenes.name();
 window.addEventListener('scenechange', (e) => { $('sceneName').textContent = e.detail; });
 $('copyLast').onclick = () => copy(localTranscript || state.lastTranscript);

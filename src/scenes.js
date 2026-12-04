@@ -30,7 +30,7 @@
 
     const reveal = () => {
       next.removeEventListener('loadeddata', reveal);
-      if (!reduceMotion.matches && !document.hidden) next.play().catch(() => {});
+      if (!reduceMotion.matches && !document.hidden && videoOn) next.play().catch(() => {});
       next.classList.add('on');
       old.classList.remove('on');
       front = 1 - front;
@@ -59,13 +59,24 @@
   document.addEventListener('visibilitychange', () => {
     const video = layers[front];
     if (document.hidden) video.pause();
-    else if (!reduceMotion.matches) video.play().catch(() => {});
+    else if (!reduceMotion.matches && videoOn) video.play().catch(() => {});
   });
 
   // Reduced motion: show a still frame from each clip instead of playing it.
-  setInterval(() => { if (reduceMotion.matches && !document.hidden) show(current + 1); }, STILL_MS);
+  setInterval(() => { if (reduceMotion.matches && !document.hidden && videoOn) show(current + 1); }, STILL_MS);
+
+  // Classic mode shows a plain background, so stop decoding video meanwhile.
+  let videoOn = true;
+  function setMode(mode) {
+    const want = mode !== 'classic';
+    if (want === videoOn) return;
+    videoOn = want;
+    if (!want) layers.forEach((v) => v.pause());
+    else if (!reduceMotion.matches && !document.hidden) layers[front].play().catch(() => {});
+  }
 
   window.speakflowScenes = {
+    setMode,
     next: () => show(current + 1),
     name: () => clips[current].name,
   };

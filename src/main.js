@@ -12,7 +12,7 @@ const isMac = process.platform === 'darwin';
 const ROOT = app.getAppPath();
 const selftestIndex = process.argv.indexOf('--selftest');
 const SELFTEST = selftestIndex !== -1;
-// Dev tool: `electron . --shot out.png [--demo] [--scene 0-4]` saves a picture of the
+// Dev tool: `electron . --shot out.png [--demo] [--scene N | --classic]` saves a picture of the
 // dashboard and exits, for checking design changes.
 const shotIndex = process.argv.indexOf('--shot');
 const SHOT = shotIndex !== -1;
@@ -64,7 +64,7 @@ const LANGUAGES = [
   ['hi', 'Hindi'], ['pt', 'Portuguese'],
 ];
 
-const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', launchAtLogin: false };
+const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', launchAtLogin: false, background: 'video' };
 
 // ----------------------------------------------------------------- settings
 
@@ -328,6 +328,8 @@ function hideOverlay() {
 
 let dashboard = null;
 
+const sceneArgGiven = () => process.argv.includes('--scene');
+
 function openDashboard() {
   if (dashboard && !dashboard.isDestroyed()) {
     dashboard.show();
@@ -389,6 +391,7 @@ function applySettings(patch) {
   const clean = {};
   if (HOTKEYS.some((h) => h.id === patch.hotkey)) clean.hotkey = patch.hotkey;
   if (LANGUAGES.some(([code]) => code === patch.language)) clean.language = patch.language;
+  if (patch.background === 'video' || patch.background === 'classic') clean.background = patch.background;
   if (typeof patch.launchAtLogin === 'boolean' && app.isPackaged) {
     app.setLoginItemSettings({ openAtLogin: patch.launchAtLogin });
     clean.launchAtLogin = patch.launchAtLogin;
@@ -722,6 +725,8 @@ if (!SELFTEST && !SHOT && !app.requestSingleInstanceLock()) {
       modelStatus = { state: 'ready', device: 'webgpu' };
       hookRunning = true;
       if (DEMO) lastTranscript = '';
+      if (process.argv.includes('--classic')) settings.background = 'classic';
+      else if (sceneArgGiven()) settings.background = 'video';
       openDashboard();
       dashboard.webContents.once('did-finish-load', () => {
         setTimeout(async () => {

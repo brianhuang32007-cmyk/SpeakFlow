@@ -53,6 +53,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
   opacity: 0; transition: opacity 1400ms linear;
 }
 .backdrop video.on { opacity: 1; }
+/* Classic background: no footage, just clean cyan and orange hues on ink. */
+.classic {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 600ms linear;
+  background:
+    radial-gradient(62% 70% at 4% 6%, rgba(20, 196, 224, 0.66) 0, rgba(20, 196, 224, 0) 70%),
+    radial-gradient(58% 72% at 98% 14%, rgba(255, 132, 62, 0.66) 0, rgba(255, 132, 62, 0) 70%),
+    radial-gradient(70% 55% at 30% 104%, rgba(255, 132, 62, 0.3) 0, rgba(255, 132, 62, 0) 70%),
+    radial-gradient(60% 50% at 96% 100%, rgba(20, 196, 224, 0.3) 0, rgba(20, 196, 224, 0) 70%),
+    #0a1420;
+}
+body.bg-classic .classic { opacity: 1; }
 /* Darkens the footage so white type stays readable on bright clips. */
 .scrim {
   position: absolute; inset: 0;
@@ -162,7 +173,10 @@ main {
   transition: background 160ms var(--ease), transform 160ms var(--ease);
 }
 .pill svg { width: 16px; height: 16px; }
-.scene-pill { margin: 0 auto 0 60px; }
+.bg-choice { margin: 0 0 0 60px; padding: 3px; backdrop-filter: blur(24px) saturate(160%); background: rgba(9, 16, 26, 0.5); }
+.bg-choice .seg { flex: 0 0 auto; padding: 0 14px; }
+.scene-pill { margin: 0 auto 0 0; }
+.bg-choice:has(+ .scene-pill[hidden]) { margin-right: auto; }
 .scene-pill:hover { color: var(--text); }
 .pill:hover { background: var(--glass-strong); }
 .pill:active { transform: scale(0.97); }
