@@ -105,7 +105,7 @@ const LANGUAGES = [
   ['hi', 'Hindi'], ['pt', 'Portuguese'],
 ];
 
-const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', mode: 'hold', launchAtLogin: false, background: 'video', classicHue: 'cyan-orange', ai: 'off', floatingButton: false, floatingPos: null };
+const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', mode: 'hold', launchAtLogin: false, background: 'video', classicHue: 'cyan-orange', ai: 'off', aiConnected: { claude: false, gpt: false }, floatingButton: false, floatingPos: null };
 
 // ----------------------------------------------------------------- settings
 
@@ -122,7 +122,12 @@ function loadSettings() {
   if (settings.hotkey === 'CtrlRight') settings.hotkey = 'ControlRight'; // older name
   if (!hotkeyInfo(settings.hotkey)) settings.hotkey = DEFAULTS.hotkey;
   if (settings.mode !== 'toggle') settings.mode = 'hold';
+  // settings.aiConnected: which AIs are linked. settings.ai: the one in use.
+  const linked = settings.aiConnected && typeof settings.aiConnected === 'object' ? settings.aiConnected : {};
+  settings.aiConnected = { claude: !!linked.claude, gpt: !!linked.gpt };
   if (!AI[settings.ai]) settings.ai = 'off';
+  if (settings.ai !== 'off') settings.aiConnected[settings.ai] = true; // from before both could be linked
+  if (settings.ai === 'off') settings.ai = ['claude', 'gpt'].find((id) => settings.aiConnected[id]) || 'off';
 }
 
 function saveSettings(patch) {
@@ -426,7 +431,7 @@ function openDashboard() {
     width: 1200,
     height: 860,
     minWidth: 1120,
-    minHeight: 700,
+    minHeight: 780,
     show: false,
     title: 'SpeakFlow',
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
@@ -439,7 +444,7 @@ function openDashboard() {
   dashboard.loadURL('app://speakflow/src/dashboard.html' + (sceneArg !== -1 ? '?scene=' + Number(process.argv[sceneArg + 1]) : ''));
   if (!SHOT) dashboard.once('ready-to-show', () => dashboard.show());
   if (isMac && app.dock && !SHOT) app.dock.show();
-  dashboard.on('focus', () => { if (settings.ai !== 'off') checkAi(); });
+  dashboard.on('focus', checkConnectedAi);
   dashboard.on('closed', () => {
     capturingKey = false;
     dashboard = null;
@@ -462,7 +467,8 @@ function dashboardState() {
     hotkeys: HOTKEYS.map(({ id, label }) => ({ id, label })),
     hotkey: currentHotkey(),
     ai: {
-      connected: settings.ai,
+      active: settings.ai,
+      connected: settings.aiConnected,
       status: Object.fromEntries(Object.entries(aiStatus).map(([id, st]) => [id, { state: st.state, loginOpened: !!st.loginOpened }])),
       account: chatgpt.email(),
     },
@@ -485,11 +491,8 @@ function applySettings(patch) {
   const clean = {};
   if (hotkeyInfo(patch.hotkey)) clean.hotkey = hotkeyInfo(patch.hotkey).id;
   if (patch.mode === 'hold' || patch.mode === 'toggle') clean.mode = patch.mode;
-  // Connecting goes through connectAi, which checks first. Here only disconnect.
-  if (patch.ai === 'off') {
-    if (settings.ai === 'gpt') { chatgpt.signOut(); aiStatus.gpt = { state: 'idle' }; }
-    clean.ai = 'off';
-  }
+  // Choosing which connected AI to use. Connecting goes through connectAi.
+  if ((patch.ai === 'claude' || patch.ai === 'gpt') && settings.aiConnected[patch.ai]) clean.ai = patch.ai;
   const floatChanged = typeof patch.floatingButton === 'boolean' && patch.floatingButton !== settings.floatingButton;
   if (floatChanged) clean.floatingButton = patch.floatingButton;
   if (LANGUAGES.some(([code]) => code === patch.language)) clean.language = patch.language;
@@ -514,7 +517,8 @@ function applySettings(patch) {
 // features, on their existing plan and with no API key.
 //   Claude: through the Claude Code command-line tool installed here.
 //   GPT: directly, with "Sign in with ChatGPT" (see chatgpt.js).
-// settings.ai holds the connected one: off, claude or gpt.
+// Both can be connected at once (settings.aiConnected). settings.ai is the
+// one AI features use: off, claude or gpt.
 const AI = {
   off: null,
   claude: { name: 'Claude', bin: 'claude', login: ['auth', 'login'] },
@@ -649,9 +653,25 @@ async function connectAi(id) {
   refreshTray();
   const reply = await askAi('Reply with the single word: ready', 'Connection check.', id);
   aiStatus[id] = { ...aiStatus[id], state: reply ? 'ready' : 'failed' };
-  if (reply) saveSettings({ ai: id });
-  else refreshTray();
+  if (!reply) return refreshTray();
+  // The first AI connected becomes the one in use; a second leaves that alone.
+  saveSettings({
+    aiConnected: { ...settings.aiConnected, [id]: true },
+    ai: settings.ai === 'off' ? id : settings.ai,
+  });
 }
+
+function disconnectAi(id) {
+  if (!AI[id]) return;
+  if (AI[id].direct) chatgpt.signOut();
+  aiStatus[id] = { state: 'idle', file: aiStatus[id] && aiStatus[id].file };
+  const aiConnected = { ...settings.aiConnected, [id]: false };
+  // If it was the one in use, fall back to the other when that is connected.
+  const ai = settings.ai !== id ? settings.ai : ['claude', 'gpt'].find((other) => aiConnected[other]) || 'off';
+  saveSettings({ aiConnected, ai });
+}
+
+const checkConnectedAi = () => ['claude', 'gpt'].forEach((id) => { if (settings.aiConnected[id]) checkAi(id); });
 
 // --------------------------------------------------------------- dictation
 
@@ -981,6 +1001,7 @@ ipcMain.handle('dash:set-key', (_e, id) => {
 ipcMain.handle('dash:key-info', (_e, id) => hotkeyInfo(id) || null);
 ipcMain.on('dash:capture', (_e, on) => { capturingKey = !!on; });
 ipcMain.on('dash:connect-ai', (_e, id) => connectAi(id));
+ipcMain.on('dash:disconnect-ai', (_e, id) => disconnectAi(id));
 
 ipcMain.on('overlay:click', () => {
   if (!settings.floatingButton) return;
@@ -1045,8 +1066,13 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
       if (process.argv.includes('--ai')) {
         const aiId = process.argv[process.argv.indexOf('--ai') + 1];
         const aiState = process.argv.includes('--ai-state') ? process.argv[process.argv.indexOf('--ai-state') + 1] : 'ready';
-        aiStatus[aiId] = { state: aiState, loginOpened: aiState === 'signed-out' };
-        settings.ai = aiState === 'ready' ? aiId : 'off';
+        // --ai claude|gpt|both [--ai-state STATE]: fake connection states for the picture.
+        settings.aiConnected = { claude: false, gpt: false };
+        settings.ai = 'off';
+        for (const one of aiId === 'both' ? ['claude', 'gpt'] : [aiId]) {
+          aiStatus[one] = { state: aiState, loginOpened: aiState === 'signed-out' };
+          if (aiState === 'ready') { settings.aiConnected[one] = true; if (settings.ai === 'off') settings.ai = one; }
+        }
       }
       if (process.argv.includes('--fab')) {
         // Picture of the floating button on its own, in the given state.
@@ -1067,10 +1093,6 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
       else if (sceneArgGiven()) settings.background = 'video';
       openDashboard();
       dashboard.webContents.once('did-finish-load', () => {
-        // --ai gpt: show the GPT side of the Connect AI card in the picture.
-        if (process.argv.includes('--ai') && process.argv[process.argv.indexOf('--ai') + 1] === 'gpt') {
-          setTimeout(() => dashboard.webContents.executeJavaScript("document.querySelector('#aiChoices [data-ai=gpt]').click()"), 1200);
-        }
         // --press CODE or CODE+CODE: click Set and press those keys, to picture the Save step.
         const press = process.argv.indexOf('--press');
         if (press !== -1) {
@@ -1110,7 +1132,7 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
     createOverlay();
     refreshTray();
     waitForAccessibility();
-    if (settings.ai !== 'off') checkAi();
+    checkConnectedAi();
     tray.on('double-click', openDashboard);
     openDashboard();
   });

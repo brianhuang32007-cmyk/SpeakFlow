@@ -88,15 +88,24 @@
             <h2>Connect AI</h2>
             <span class="meta" id="aiMeta">Not connected</span>
           </header>
-          <p class="note">Link SpeakFlow to the AI you already use. AI features in this app run through it.</p>
-          <div class="segmented" id="aiChoices" role="radiogroup" aria-label="Which AI">
-            <button class="seg" data-ai="claude" role="radio">Claude</button>
-            <button class="seg" data-ai="gpt" role="radio">GPT</button>
+          <div class="ai-rows">
+            <div class="ai-row" data-ai="claude">
+              <b>Claude</b><span class="ai-state"></span>
+              <button class="pill key-btn ai-btn">Connect</button>
+            </div>
+            <div class="ai-row" data-ai="gpt">
+              <b>GPT</b><span class="ai-state"></span>
+              <button class="pill key-btn ai-btn">Connect</button>
+            </div>
+          </div>
+          <div class="ai-use">
+            <span>Use</span>
+            <div class="segmented" id="aiChoices" role="radiogroup" aria-label="Which AI to use">
+              <button class="seg" data-ai="claude" role="radio">Claude</button>
+              <button class="seg" data-ai="gpt" role="radio">GPT</button>
+            </div>
           </div>
           <p class="ai-status" id="aiStatus"><i class="dot"></i><span id="aiStatusText"></span></p>
-          <div class="key-actions">
-            <button class="pill key-btn primary" id="aiConnect">Connect</button>
-          </div>
         </article>
 
         <!-- History -->

@@ -21,7 +21,7 @@ const held = new Set();    // keys physically down right now
 let lastDownAt = 0;
 let keyRequest = 0;
 let keyError = false;
-let aiPick = null;         // which AI the Connect card is showing: claude or gpt
+let aiLast = null;         // the AI whose Connect button was used last, for the message line
 
 const COPY_ICON =
   '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" />' +
@@ -153,52 +153,74 @@ function render() {
     b.setAttribute('aria-checked', on);
   });
 
-  // Connect AI. Pick Claude or GPT, then one button connects it. Claude goes
-  // through the Claude Code tool on this computer; GPT signs in with ChatGPT.
-  const connected = s.ai.connected !== 'off' ? s.ai.connected : null;
-  if (!aiPick) aiPick = connected || 'claude';
-  const pick = aiPick;
-  const info = s.ai.status[pick] || {};
-  const st = info.state || 'idle';
-  const isConnected = connected === pick && (st === 'ready' || st === 'idle' || st === 'checking');
-  const working = st === 'checking' && !isConnected;
-  const waiting = st === 'waiting';
-  const messages = pick === 'gpt' ? {
-    connected: `Connected to ChatGPT${s.ai.account ? ' as ' + s.ai.account : ''}, on your own plan. No API key.`,
-    idle: 'Sign in with your ChatGPT account in your browser. Uses your ChatGPT plan. No API key.',
-    checking: 'Connecting to ChatGPT',
-    waiting: 'Finish signing in to ChatGPT in the browser window that opened.',
-    denied: 'Sign-in was cancelled. Click Connect to try again.',
-    'no-plan': 'You signed in, but did not allow SpeakFlow to use your ChatGPT plan. Click Connect and allow it.',
-    'port-busy': 'Another app is using the sign-in port. Quit other AI tools, then click Connect.',
-    timeout: 'Sign-in timed out. Click Connect to try again.',
-    'signed-out': connected === 'gpt'
-      ? 'Your ChatGPT sign-in has ended. Click Connect to sign in again.'
-      : 'Sign in with your ChatGPT account in your browser. Uses your ChatGPT plan. No API key.',
-    failed: 'ChatGPT did not answer. Check your internet connection and click Connect again.',
-  } : {
-    connected: 'Connected to Claude through your own account. No API key.',
-    idle: 'Uses the Claude Code command-line tool on this computer and your existing plan. No API key.',
-    checking: 'Connecting to Claude',
-    missing: 'The Claude Code command-line tool is not installed on this computer. Install it, then click Connect.',
-    'signed-out': info.loginOpened
-      ? 'Finish signing in to Claude in the Terminal window that opened, then click Connect again.'
-      : 'Sign in first: run "claude auth login" in a terminal, then click Connect.',
-    failed: 'Claude did not answer. Check your internet connection and click Connect again.',
+  // Connect AI. Each AI has its own Connect button and both can be linked at
+  // once. "Use" picks which one the app's AI features run on.
+  const active = s.ai.active !== 'off' ? s.ai.active : null;
+  const AI_NAMES = { claude: 'Claude', gpt: 'ChatGPT' };
+  const aiView = (id) => {
+    const info = s.ai.status[id] || {};
+    const st = info.state || 'idle';
+    const linked = !!s.ai.connected[id] && (st === 'ready' || st === 'idle' || st === 'checking');
+    const busy = !linked && st === 'checking';
+    const waiting = st === 'waiting';
+    const short = linked ? 'Connected'
+      : busy ? 'Connecting'
+      : waiting ? 'Waiting for sign-in'
+      : st === 'missing' ? 'Not installed'
+      : st === 'signed-out' && (s.ai.connected[id] || info.loginOpened) ? 'Sign in needed'
+      : st === 'denied' ? 'Cancelled'
+      : st === 'no-plan' ? 'Plan not allowed'
+      : st === 'port-busy' ? 'Sign-in port busy'
+      : st === 'timeout' ? 'Timed out'
+      : st === 'failed' ? 'No answer'
+      : 'Not connected';
+    const long = id === 'gpt' ? {
+      linked: `ChatGPT is connected${s.ai.account ? ' as ' + s.ai.account : ''}, on your own plan. No API key.`,
+      waiting: 'Finish signing in to ChatGPT in the browser window that opened.',
+      denied: 'ChatGPT sign-in was cancelled. Click Connect to try again.',
+      'no-plan': 'You signed in, but did not allow SpeakFlow to use your ChatGPT plan. Click Connect and allow it.',
+      'port-busy': 'Another app is using the ChatGPT sign-in port. Quit other AI tools, then click Connect.',
+      timeout: 'ChatGPT sign-in timed out. Click Connect to try again.',
+      'signed-out': s.ai.connected.gpt ? 'Your ChatGPT sign-in has ended. Click Connect to sign in again.' : '',
+      failed: 'ChatGPT did not answer. Check your internet connection and click Connect again.',
+    } : {
+      linked: 'Claude is connected through your own account. No API key.',
+      missing: 'The Claude Code command-line tool is not installed on this computer. Install it, then click Connect.',
+      'signed-out': info.loginOpened
+        ? 'Finish signing in to Claude in the Terminal window that opened, then click Connect again.'
+        : 'Sign in to Claude first: run "claude auth login" in a terminal, then click Connect.',
+      failed: 'Claude did not answer. Check your internet connection and click Connect again.',
+    };
+    return { st, linked, busy, waiting, short, problem: !linked && !busy && !waiting && st !== 'idle' && short !== 'Not connected', message: linked ? long.linked : long[st] || '' };
   };
+  const views = { claude: aiView('claude'), gpt: aiView('gpt') };
+  document.querySelectorAll('.ai-row').forEach((row) => {
+    const v = views[row.dataset.ai];
+    row.classList.toggle('linked', v.linked);
+    row.classList.toggle('problem', v.problem);
+    row.querySelector('.ai-state').textContent = v.short;
+    const button = row.querySelector('.ai-btn');
+    button.textContent = v.linked ? 'Disconnect' : v.busy ? 'Connecting' : v.waiting ? 'Open again' : 'Connect';
+    button.disabled = v.busy;
+    button.classList.toggle('primary', !v.linked);
+    button.classList.toggle('linked', v.linked);
+  });
   document.querySelectorAll('#aiChoices .seg').forEach((b) => {
-    const on = b.dataset.ai === pick;
+    const on = b.dataset.ai === active;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', on);
+    b.disabled = !views[b.dataset.ai].linked;
+    b.title = b.disabled ? 'Connect it first' : 'Use ' + AI_NAMES[b.dataset.ai] + ' for AI features';
   });
-  $('aiMeta').textContent = connected ? `Connected to ${connected === 'gpt' ? 'ChatGPT' : 'Claude'}` : 'Not connected';
-  const plain = isConnected || working || waiting || st === 'idle' || (st === 'signed-out' && pick === 'gpt' && connected !== 'gpt');
-  $('aiStatus').className = 'ai-status ' + (isConnected ? 'ready' : plain ? '' : 'warn');
-  $('aiStatusText').textContent = isConnected ? messages.connected : messages[st] || messages.idle;
-  const button = $('aiConnect');
-  button.textContent = isConnected ? 'Disconnect' : working ? 'Connecting' : waiting ? 'Open again' : 'Connect';
-  button.disabled = working;
-  button.classList.toggle('connected', isConnected);
+  $('aiMeta').textContent = active ? 'Using ' + AI_NAMES[active] : 'Not connected';
+  // One message line: the AI you just acted on, or else a summary.
+  const focus = aiLast && views[aiLast].message ? views[aiLast] : null;
+  const anyLinked = views.claude.linked || views.gpt.linked;
+  $('aiStatus').className = 'ai-status ' + (focus ? (focus.linked ? 'ready' : focus.problem ? 'warn' : '') : anyLinked ? 'ready' : '');
+  $('aiStatusText').textContent = focus ? focus.message
+    : views.claude.linked && views.gpt.linked ? `Both are connected. AI features use ${AI_NAMES[active]}.`
+    : anyLinked ? `AI features use ${AI_NAMES[active]}, on your own plan. No API key.`
+    : 'Connect the AI you already use. It runs on your own plan, with no API key.';
   // Model
   $('modelChoices').replaceChildren(...s.models.map((m) => {
     const b = document.createElement('button');
@@ -304,12 +326,16 @@ $('keySave').onclick = async () => {
 };
 
 document.querySelectorAll('#aiChoices .seg').forEach((b) => {
-  b.onclick = () => { aiPick = b.dataset.ai; render(); };
+  b.onclick = () => { aiLast = null; api.dash.set({ ai: b.dataset.ai }); };
 });
-$('aiConnect').onclick = () => {
-  if (state.ai.connected === aiPick) api.dash.set({ ai: 'off' });
-  else api.dash.connectAi(aiPick);
-};
+document.querySelectorAll('.ai-row').forEach((row) => {
+  const id = row.dataset.ai;
+  row.querySelector('.ai-btn').onclick = () => {
+    aiLast = id;
+    if (row.classList.contains('linked')) api.dash.disconnectAi(id);
+    else api.dash.connectAi(id);
+  };
+});
 $('floatToggle').onchange = (e) => api.dash.set({ floatingButton: e.target.checked });
 $('sceneBtn').onclick = () => window.speakflowScenes.next();
 document.querySelectorAll('#bgChoice .seg').forEach((b) => {
