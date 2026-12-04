@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('speakflow', {
     onState: (handler) => ipcRenderer.on('dash:state', (_e, s) => handler(s)),
     set: (patch) => ipcRenderer.send('dash:set', patch),
     setKey: (code) => ipcRenderer.invoke('dash:set-key', code),
+    keyInfo: (code) => ipcRenderer.invoke('dash:key-info', code),
     capture: (on) => ipcRenderer.send('dash:capture', on),
     checkAi: () => ipcRenderer.send('dash:check-ai'),
     backgrounds: () => ipcRenderer.invoke('dash:backgrounds'),

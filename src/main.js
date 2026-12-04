@@ -901,6 +901,7 @@ ipcMain.handle('dash:set-key', (_e, id) => {
   saveSettings({ hotkey: id });
   return true;
 });
+ipcMain.handle('dash:key-info', (_e, id) => hotkeyInfo(id) || null);
 ipcMain.on('dash:capture', (_e, on) => { capturingKey = !!on; });
 ipcMain.on('dash:check-ai', () => checkAi());
 
@@ -987,6 +988,13 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
       else if (sceneArgGiven()) settings.background = 'video';
       openDashboard();
       dashboard.webContents.once('did-finish-load', () => {
+        // --press CODE: click Set and press that key first, to picture the Save step.
+        const press = process.argv.indexOf('--press');
+        if (press !== -1) {
+          setTimeout(() => dashboard.webContents.executeJavaScript(
+            "document.getElementById('keySet').click();"
+            + "window.dispatchEvent(new KeyboardEvent('keydown', { code: " + JSON.stringify(process.argv[press + 1]) + " }));"), 1500);
+        }
         setTimeout(async () => {
           const image = await dashboard.webContents.capturePage();
           fs.writeFileSync(process.argv[shotIndex + 1], image.toPNG());

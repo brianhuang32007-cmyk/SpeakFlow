@@ -80,8 +80,8 @@ when available.
 
 ## More in the dashboard
 
-- **Your own shortcut.** In the Shortcut card choose Other, then press the
-  key you want to hold. Modifier keys and function keys work.
+- **Your own shortcut.** In the Shortcut card click Set, press the key you
+  want to hold, then click Save. Modifier keys and function keys work.
 - **Floating button.** Turn it on in the Options card to get a small
   round button that stays on screen. Click it to start and stop dictating,
   drag it to move it.

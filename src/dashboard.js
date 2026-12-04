@@ -14,7 +14,8 @@ const HUES = [
   { id: 'blue-teal', name: 'Ocean', colors: 'Blue and teal', a: '56, 189, 248', b: '45, 212, 191' },
   { id: 'rose-amber', name: 'Blossom', colors: 'Rose and amber', a: '251, 113, 133', b: '251, 191, 36' },
 ];
-let recordingKey = false;  // waiting for the user to press a new shortcut key
+let recordingKey = false;  // Set was clicked: waiting for a key, or for Save
+let pendingKey = null;     // the key pressed while setting, not saved yet
 let keyError = false;
 
 const COPY_ICON =
@@ -103,39 +104,24 @@ function render() {
   $('loginToggle').disabled = !s.packaged;
   $('loginPill').classList.toggle('disabled', !s.packaged);
 
-  // Shortcut. Three one-click keys, plus "Other" to record any modifier or
-  // function key by pressing it.
-  const words = hotkey.label.split(' ');
+  // Shortcut. Click Set, press the key to hold, then Save.
+  const shown = recordingKey ? pendingKey : hotkey;
+  const words = shown ? shown.label.split(' ') : [];
   const sided = words[0] === 'Left' || words[0] === 'Right';
-  $('keySide').textContent = recordingKey ? '' : sided ? words[0].toLowerCase() : '';
-  $('keyName').textContent = recordingKey ? 'press a key' : sided ? words.slice(1).join(' ').toLowerCase() : hotkey.label;
+  $('keySide').textContent = !shown ? '' : sided ? words[0].toLowerCase() : '';
+  $('keyName').textContent = !shown ? 'press a key' : sided ? words.slice(1).join(' ').toLowerCase() : shown.label;
   document.querySelector('.keycap').classList.toggle('recording', recordingKey);
   $('keyNote').textContent = !recordingKey
     ? 'Hold it, speak, let go. The text lands where your cursor is.'
     : keyError
       ? 'That key would also type. Use Option, Command, Control, Shift or a function key.'
-      : 'Press the key you want to hold. Esc cancels.';
-  const isPreset = s.hotkeys.some((h) => h.id === hotkey.id);
-  const choices = s.hotkeys.map((h) => {
-    const b = document.createElement('button');
-    const on = !recordingKey && h.id === hotkey.id;
-    b.className = 'seg' + (on ? ' on' : '');
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', on);
-    b.textContent = h.label.split(' ').slice(1).join(' ');
-    b.title = 'Hold ' + h.label;
-    b.onclick = () => { stopRecordingKey(); api.dash.set({ hotkey: h.id }); };
-    return b;
-  });
-  const other = document.createElement('button');
-  const otherOn = recordingKey || !isPreset;
-  other.className = 'seg' + (otherOn ? ' on' : '');
-  other.setAttribute('role', 'radio');
-  other.setAttribute('aria-checked', otherOn);
-  other.textContent = 'Other';
-  other.title = 'Choose a different key by pressing it';
-  other.onclick = () => (recordingKey ? stopRecordingKey() : startRecordingKey());
-  $('hotkeyChoices').replaceChildren(...choices, other);
+      : pendingKey
+        ? `Save to use ${pendingKey.label}, or press another key.`
+        : 'Press the key you want to hold.';
+  $('keySet').hidden = recordingKey;
+  $('keySave').hidden = !recordingKey;
+  $('keyCancel').hidden = !recordingKey;
+  $('keySave').disabled = !pendingKey;
 
   // AI clean-up
   const provider = s.ai.provider;
@@ -211,10 +197,11 @@ function render() {
 
 // ----------------------------------------------------------------- events
 
-// Recording a new shortcut key: the next key pressed in this window is sent
-// to the main process, which accepts modifier and function keys only.
+// Setting a new shortcut: click Set, press a key, then Save. The main process
+// accepts modifier and function keys only. Nothing changes until Save.
 function startRecordingKey() {
   recordingKey = true;
+  pendingKey = null;
   keyError = false;
   api.dash.capture(true);
   render();
@@ -222,6 +209,7 @@ function startRecordingKey() {
 function stopRecordingKey() {
   if (!recordingKey) return;
   recordingKey = false;
+  pendingKey = null;
   keyError = false;
   api.dash.capture(false);
   render();
@@ -231,12 +219,21 @@ window.addEventListener('keydown', async (e) => {
   e.preventDefault();
   e.stopPropagation();
   if (e.code === 'Escape') return stopRecordingKey();
-  const accepted = await api.dash.setKey(e.code);
-  if (accepted) { recordingKey = false; keyError = false; }
+  const info = await api.dash.keyInfo(e.code);
+  if (!recordingKey) return;
+  if (info) { pendingKey = info; keyError = false; }
   else keyError = true;
   render();
 }, true);
 window.addEventListener('blur', stopRecordingKey);
+$('keySet').onclick = startRecordingKey;
+$('keyCancel').onclick = stopRecordingKey;
+$('keySave').onclick = async () => {
+  if (!pendingKey) return;
+  const saved = await api.dash.setKey(pendingKey.id);
+  if (saved) toast('Shortcut saved');
+  stopRecordingKey();
+};
 
 document.querySelectorAll('#aiChoices .seg').forEach((b) => {
   b.onclick = () => api.dash.set({ ai: b.dataset.ai });
