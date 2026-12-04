@@ -302,7 +302,8 @@ main {
 .key-btn:disabled { opacity: 0.45; cursor: default; }
 .keycap.empty b { font-size: 11.5px; white-space: nowrap; }
 .option-row { align-self: stretch; justify-content: space-between; margin-top: 10px; }
-#cardOptions .fine { margin: 7px 4px 4px; }
+#cardOptions .fine { height: 32px; margin: 9px 4px 0; overflow: hidden; }
+#cardOptions .option-row { margin-top: 8px; }
 
 /* Speech model */
 .options { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }

@@ -123,18 +123,22 @@
           <header>
             <h2>Options</h2>
           </header>
-          <label class="pill switch-pill option-row" id="floatPill">
+          <label class="pill switch-pill option-row" id="polishPill" title="The connected AI removes filler words, applies your corrections and fixes punctuation before the text is typed. Only the text is sent, never audio.">
+            <span>Polish with AI</span>
+            <input type="checkbox" id="polishToggle" />
+            <i class="switch"></i>
+          </label>
+          <label class="pill switch-pill option-row" id="floatPill" title="A small button that stays on screen. Click it to dictate, drag it to move it.">
             <span>Floating button</span>
             <input type="checkbox" id="floatToggle" />
             <i class="switch"></i>
           </label>
-          <p class="fine">A small button that stays on screen. Click it to dictate, drag it to move it.</p>
-          <label class="pill switch-pill option-row" id="loginPill">
+          <label class="pill switch-pill option-row" id="loginPill" title="Start SpeakFlow when you sign in to this computer.">
             <span>Launch at login</span>
             <input type="checkbox" id="loginToggle" />
             <i class="switch"></i>
           </label>
-          <p class="fine">Start SpeakFlow when you sign in to this computer.</p>
+          <p class="fine" id="polishNote"></p>
         </article>
       </section>
     </main>

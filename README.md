@@ -93,6 +93,11 @@ when available.
   through the Claude Code CLI installed and signed in on your computer. GPT
   uses Sign in with ChatGPT in your browser and runs on your ChatGPT plan.
   Neither needs an API key.
+- **Polish with AI (optional, off by default).** Speech is always turned into
+  text on your own computer. With this switch on, that text then goes through
+  the AI you connected, which removes filler words, applies your spoken
+  corrections and fixes punctuation before it is typed. Only the text is
+  sent, never audio, and if the AI is slow or fails the original text is used.
 
 ## License
 

@@ -106,6 +106,15 @@ function render() {
   // Options
   $('accessBtn').hidden = !s.needsAccess;
   $('floatToggle').checked = !!s.settings.floatingButton;
+  const canPolish = s.ai.active !== 'off';
+  $('polishToggle').checked = !!s.settings.polish && canPolish;
+  $('polishToggle').disabled = !canPolish;
+  $('polishPill').classList.toggle('disabled', !canPolish);
+  $('polishNote').textContent = !canPolish
+    ? 'Polish needs an AI. Connect Claude or GPT above.'
+    : s.settings.polish
+      ? `Polish is on: your text goes to ${s.ai.active === 'gpt' ? 'ChatGPT' : 'Claude'} before it is typed. Audio stays here.`
+      : 'Polish is off: text is typed exactly as you said it.';
   $('loginToggle').checked = s.settings.launchAtLogin;
   $('loginToggle').disabled = !s.packaged;
   $('loginPill').classList.toggle('disabled', !s.packaged);
@@ -337,6 +346,7 @@ document.querySelectorAll('.ai-row').forEach((row) => {
   };
 });
 $('floatToggle').onchange = (e) => api.dash.set({ floatingButton: e.target.checked });
+$('polishToggle').onchange = (e) => api.dash.set({ polish: e.target.checked });
 $('sceneBtn').onclick = () => window.speakflowScenes.next();
 document.querySelectorAll('#bgChoice .seg').forEach((b) => {
   b.onclick = () => api.dash.set({ background: b.dataset.bg });
