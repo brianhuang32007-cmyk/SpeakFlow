@@ -27,6 +27,11 @@ multilingual model, set the language, try dictation with the on-screen
 button, and see your word counts and recent transcripts. Transcripts are saved
 on your computer only.
 
+The dashboard background cycles through five animated nature scenes on the
+theme of sound: a shoreline, a pine forest, wildflowers, seashells, and rain
+on water. They move with your voice while you dictate. Click the scene name to
+skip to the next one.
+
 ## Run from source
 
 You need [Node.js](https://nodejs.org) 20 or newer.

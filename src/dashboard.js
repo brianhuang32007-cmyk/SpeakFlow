@@ -154,7 +154,7 @@ function render() {
     : s.dictation === 'transcribing' ? 'Transcribing'
     : ready ? 'Click and speak' : s.statusShort;
   $('speakMeta').textContent = model.name;
-  if (s.dictation !== 'recording') { shownLevel = 0; setLevel(0); }
+  if (s.dictation !== 'recording') { shownLevel = 0; setLevel(0); window.speakflowScenes.setLevel(0); }
 
   // Words
   $('wordsToday').textContent = s.stats.today.toLocaleString();
@@ -198,6 +198,9 @@ function render() {
 // ----------------------------------------------------------------- events
 
 $('micBtn').onclick = () => api.dash.toggle();
+$('sceneBtn').onclick = () => window.speakflowScenes.next();
+$('sceneName').textContent = window.speakflowScenes.name();
+window.addEventListener('scenechange', (e) => { $('sceneName').textContent = e.detail; });
 $('copyLast').onclick = () => copy(localTranscript || state.lastTranscript);
 $('accessBtn').onclick = () => api.dash.openAccessibility();
 $('loginToggle').onchange = (e) => api.dash.set({ launchAtLogin: e.target.checked });
@@ -218,6 +221,6 @@ document.querySelectorAll('.rail .orb').forEach((orb) => {
 });
 
 api.dash.onState((next) => { state = next; render(); });
-api.dash.onLevel((level) => setLevel(level));
+api.dash.onLevel((level) => { setLevel(level); window.speakflowScenes.setLevel(level); });
 api.dash.onTranscript((text) => { localTranscript = text; if (state) render(); });
 api.dash.getState().then((s) => { state = s; render(); });

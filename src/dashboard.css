@@ -1,6 +1,6 @@
 /* SpeakFlow dashboard.
-   Two materials. The background and the type are flat, sharp and straight:
-   solid colors, hairlines, right angles. The controls (buttons, pills,
+   Two materials. The background and the type are flat and sharp: solid
+   colors and thin line art (the animated scenes in scenes.js). The controls (buttons, pills,
    switches, the microphone) are rounded glass sitting on top of that.
    Blues come from the logo; the single warm color is for a live voice. */
 :root {
@@ -48,19 +48,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 /* ------------------------------------------------------------- backdrop */
 
 .backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.backdrop::before {
-  content: ""; position: absolute; inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 48px 48px;
-  background-position: -1px -1px;
-}
-.signal { position: absolute; left: 0; top: 56px; width: 100%; height: 380px; }
-.signal path {
-  fill: none; stroke: #4aa3d4; stroke-width: 1.5; stroke-linecap: butt; stroke-linejoin: miter;
-  vector-effect: non-scaling-stroke; shape-rendering: crispEdges; opacity: 0.7;
-}
+#scene { display: block; width: 100%; height: 100%; }
 
 /* --------------------------------------------------------------- top bar */
 
@@ -164,6 +152,8 @@ main {
   transition: background 160ms var(--ease), transform 160ms var(--ease);
 }
 .pill svg { width: 16px; height: 16px; }
+.scene-pill { margin: 0 auto 0 60px; color: var(--text-2); }
+.scene-pill:hover { color: var(--text); }
 .pill:hover { background: var(--glass-strong); }
 .pill:active { transform: scale(0.97); }
 .switch-pill { cursor: pointer; padding-right: 8px; }

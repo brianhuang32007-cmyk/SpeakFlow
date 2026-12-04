@@ -12,7 +12,7 @@ const isMac = process.platform === 'darwin';
 const ROOT = app.getAppPath();
 const selftestIndex = process.argv.indexOf('--selftest');
 const SELFTEST = selftestIndex !== -1;
-// Dev tool: `electron . --shot out.png [--demo]` saves a picture of the
+// Dev tool: `electron . --shot out.png [--demo] [--scene 0-4]` saves a picture of the
 // dashboard and exits, for checking design changes.
 const shotIndex = process.argv.indexOf('--shot');
 const SHOT = shotIndex !== -1;
@@ -299,7 +299,8 @@ function openDashboard() {
     webPreferences: webPreferences(),
   });
   dashboard.setMenuBarVisibility(false);
-  dashboard.loadURL('app://speakflow/src/dashboard.html');
+  const sceneArg = process.argv.indexOf('--scene');
+  dashboard.loadURL('app://speakflow/src/dashboard.html' + (sceneArg !== -1 ? '?scene=' + Number(process.argv[sceneArg + 1]) : ''));
   if (!SHOT) dashboard.once('ready-to-show', () => dashboard.show());
   if (isMac && app.dock && !SHOT) app.dock.show();
   dashboard.on('closed', () => {
@@ -672,7 +673,7 @@ if (!SELFTEST && !SHOT && !app.requestSingleInstanceLock()) {
           const image = await dashboard.webContents.capturePage();
           fs.writeFileSync(process.argv[shotIndex + 1], image.toPNG());
           app.exit(0);
-        }, 900);
+        }, 6500);
       });
       return;
     }
