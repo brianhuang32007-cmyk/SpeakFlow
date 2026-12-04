@@ -83,10 +83,12 @@ body.bg-classic .classic { opacity: 1; }
   padding: 44px 22px 0;
   -webkit-app-region: drag;
 }
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; text-align: right; }
+/* The mark alone, no backing shape. A faint light edge keeps the dark blue
+   readable over dark footage. */
 .brand img {
-  width: 42px; height: 42px; border-radius: 50%; object-fit: cover;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 8px 20px -6px rgba(0, 0, 0, 0.5);
+  height: 46px; width: auto;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55)) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35));
 }
 .brand strong { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; }
 .brand span { display: block; font-size: 11.5px; color: var(--text-2); }
