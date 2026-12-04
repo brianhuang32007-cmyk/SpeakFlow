@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('speakflow', {
   // Overlay page
   onOverlay: (handler) => ipcRenderer.on('overlay:update', (_e, state) => handler(state)),
   overlayClick: () => ipcRenderer.send('overlay:click'),
+  overlayHover: () => ipcRenderer.send('overlay:hover'),
+  overlayPress: () => ipcRenderer.send('overlay:press'),
   overlayDragStart: () => ipcRenderer.send('overlay:drag-start'),
   overlayDrag: (dx, dy) => ipcRenderer.send('overlay:drag', dx, dy),
   overlayDragEnd: () => ipcRenderer.send('overlay:drag-end'),

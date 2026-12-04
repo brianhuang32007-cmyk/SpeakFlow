@@ -741,6 +741,58 @@ function modelStatusText() {
   }
 }
 
+// ------------------------------------------------ where the text should go
+
+// SpeakFlow keeps track of the app you are working in: the one you last typed
+// or clicked in. When you dictate with the floating button, the text goes to
+// that app's text box, even if clicking the button pulled SpeakFlow forward.
+// (macOS only; it uses the system's own lsappinfo tool to see which app is in
+// front. Within that app, macOS keeps the cursor in the box you were using.)
+const OWN_APPS = ['dev.speakflow.app', 'com.github.Electron', 'com.github.electron'];
+let targetApp = null;      // bundle id of the app you were last working in
+let lastNotedAt = 0;
+let pillPressedAt = 0;
+let becameActiveAt = 0;
+let dictationSource = 'hotkey';
+
+function frontApp() {
+  return new Promise((resolve) => {
+    if (!isMac) return resolve(null);
+    execFile('lsappinfo', ['front'], { timeout: 2000 }, (_e, asn) => {
+      const id = String(asn || '').trim();
+      if (!id) return resolve(null);
+      execFile('lsappinfo', ['info', '-only', 'bundleid', id], { timeout: 2000 }, (_e2, out) => {
+        const match = /="([^"]+)"/.exec(String(out || ''));
+        resolve(match ? match[1] : null);
+      });
+    });
+  });
+}
+
+// Called when you type, click, or move onto the floating button.
+function noteFrontApp(force = false) {
+  const now = Date.now();
+  if (!isMac || (!force && now - lastNotedAt < 1500)) return;
+  lastNotedAt = now;
+  frontApp().then((id) => { if (id && !OWN_APPS.includes(id)) targetApp = id; });
+}
+
+const activate = (bundleId) => new Promise((resolve) => execFile('open', ['-b', bundleId], { timeout: 3000 }, () => resolve()));
+
+// If clicking the floating button brought SpeakFlow to the front, hand the
+// screen straight back to the app you were in.
+function giveFocusBack() {
+  if (settings.floatingButton && targetApp) activate(targetApp);
+}
+
+// Before typing a floating-button dictation, make sure your app is in front.
+async function returnToTargetApp() {
+  if (!isMac || !targetApp) return;
+  if ((await frontApp()) === targetApp) return;
+  await activate(targetApp);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+}
+
 // Held from the moment recording starts until the text is typed, so macOS
 // does not put the app to sleep (App Nap) in the middle of a dictation.
 let awakeId = null;
@@ -757,6 +809,7 @@ function startDictation(source = 'hotkey') {
     return;
   }
   state = 'recording';
+  dictationSource = source;
   stayAwake(true);
   recordingStartedAt = Date.now();
   worker.webContents.send('worker:command', { type: 'start' });
@@ -832,6 +885,7 @@ async function handleResult(result) {
   addHistory(text, result.seconds, Date.now(), { ms: result.ms, polishMs, model: settings.model });
   saveHistory();
   hideOverlay();
+  if (dictationSource === 'button') await returnToTargetApp();
   pasteText(text);
   refreshTray();
 }
@@ -851,6 +905,7 @@ function startHook() {
   uIOhook.on('keydown', (e) => {
     const now = Date.now();
     if (now < ignoreKeysUntil) return;
+    noteFrontApp(); // typing tells us which app you are working in
     keysDown.set(e.keycode, now);
     const { codes } = currentHotkey();
     if (!codes.includes(e.keycode)) {
@@ -870,6 +925,7 @@ function startHook() {
       heldByShortcut = state === 'recording';
     }
   });
+  uIOhook.on('mousedown', () => noteFrontApp());
   uIOhook.on('keyup', (e) => {
     keysDown.delete(e.keycode);
     if (!currentHotkey().codes.includes(e.keycode)) return;
@@ -1072,6 +1128,12 @@ ipcMain.on('dash:capture', (_e, on) => { capturingKey = !!on; });
 ipcMain.on('dash:connect-ai', (_e, id) => connectAi(id));
 ipcMain.on('dash:disconnect-ai', (_e, id) => disconnectAi(id));
 
+ipcMain.on('overlay:hover', () => noteFrontApp(true));
+ipcMain.on('overlay:press', () => {
+  pillPressedAt = Date.now();
+  if (pillPressedAt - becameActiveAt < 800) giveFocusBack();
+});
+
 ipcMain.on('overlay:click', () => {
   if (!settings.floatingButton) return;
   if (state === 'idle') startDictation('button');
@@ -1215,6 +1277,10 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
   });
 
   app.on('second-instance', openDashboard);
+  app.on('did-become-active', () => {
+    becameActiveAt = Date.now();
+    if (becameActiveAt - pillPressedAt < 1500) giveFocusBack();
+  });
   app.on('activate', () => { if (!SELFTEST && !SHOT && !AITEST) openDashboard(); });
   // Tray apps keep running with no visible windows.
   app.on('window-all-closed', () => {});

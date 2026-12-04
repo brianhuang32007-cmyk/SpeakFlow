@@ -100,8 +100,10 @@
       // Floating button only: a short press is a click (start or stop
       // dictating); moving more than a few pixels drags the pill anywhere.
       let pressed = null, dragging = false;
+      pill.addEventListener('pointerenter', () => { if (floating) window.speakflow.overlayHover(); });
       pill.addEventListener('pointerdown', (e) => {
         if (!floating) return;
+        window.speakflow.overlayPress();
         pressed = { x: e.screenX, y: e.screenY };
         dragging = false;
         pill.setPointerCapture(e.pointerId);
