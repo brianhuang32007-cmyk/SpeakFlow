@@ -295,14 +295,11 @@ function openDashboard() {
     title: 'SpeakFlow',
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 20, y: 18 },
-    // Frosted window on macOS so the desktop glows through the glass.
-    vibrancy: 'under-window',
-    visualEffectState: 'active',
-    backgroundColor: isMac && !SHOT ? '#00000000' : '#08121e',
+    backgroundColor: '#070e18',
     webPreferences: webPreferences(),
   });
   dashboard.setMenuBarVisibility(false);
-  dashboard.loadURL('app://speakflow/src/dashboard.html' + (isMac && !SHOT ? '?glass=1' : ''));
+  dashboard.loadURL('app://speakflow/src/dashboard.html');
   if (!SHOT) dashboard.once('ready-to-show', () => dashboard.show());
   if (isMac && app.dock && !SHOT) app.dock.show();
   dashboard.on('closed', () => {

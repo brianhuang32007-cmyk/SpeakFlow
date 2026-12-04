@@ -6,22 +6,10 @@
     <link rel="stylesheet" href="./dashboard.css" />
   </head>
   <body>
-    <!-- Soft light field behind the glass, built from the logo's signal line. -->
+    <!-- Flat background: a fine grid and the logo's signal drawn with straight lines. -->
     <div class="backdrop" aria-hidden="true">
-      <div class="glow glow-a"></div>
-      <div class="glow glow-b"></div>
-      <div class="glow glow-c"></div>
       <svg class="signal" viewBox="0 0 1200 420" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="sig" x1="0" x2="1">
-            <stop offset="0" stop-color="#7cc4dc" stop-opacity="0" />
-            <stop offset="0.3" stop-color="#7cc4dc" stop-opacity="0.55" />
-            <stop offset="0.7" stop-color="#4f9fd0" stop-opacity="0.55" />
-            <stop offset="1" stop-color="#4f9fd0" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <path d="M0 250 H400 c34 0 46 22 46 52 v40 c0 30 52 30 52 0 V120 c0 -58 84 -58 84 0 v150 c0 30 50 30 50 0 v-70 c0 -40 58 -40 58 0 v20 c0 22 14 30 36 30 H1200"
-              fill="none" stroke="url(#sig)" stroke-width="11" stroke-linecap="round" />
+        <path d="M104 250 H452 V330 H500 V96 H572 V296 H620 V186 H676 V250 H1200" />
       </svg>
     </div>
 

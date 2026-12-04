@@ -3,8 +3,6 @@
 const api = window.speakflow;
 const $ = (id) => document.getElementById(id);
 
-if (new URLSearchParams(location.search).has('glass')) document.documentElement.classList.add('glass');
-
 let state = null;
 let localTranscript = '';
 
