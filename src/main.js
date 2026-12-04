@@ -190,17 +190,56 @@ const MIME = {
   '.wasm': 'application/wasm',
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
+  '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
 };
+
+// Videos the user adds themselves live here and join the background rotation.
+const userBackgroundsDir = () => path.join(app.getPath('userData'), 'backgrounds');
+const USER_BG_PREFIX = '/user-backgrounds/';
+
+function userBackgrounds() {
+  try {
+    return fs.readdirSync(userBackgroundsDir())
+      .filter((f) => /\.(webm|mp4)$/i.test(f) && !f.startsWith('.'))
+      .sort()
+      .map((f) => ({
+        name: f.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+        src: 'app://speakflow' + USER_BG_PREFIX + encodeURIComponent(f),
+      }));
+  } catch {
+    return [];
+  }
+}
 
 function serveAppFiles() {
   protocol.handle('app', async (request) => {
     const rel = decodeURIComponent(new URL(request.url).pathname);
-    const file = path.normalize(path.join(ROOT, rel));
-    if (!file.startsWith(ROOT + path.sep)) return new Response('Forbidden', { status: 403 });
+    let file = path.normalize(path.join(ROOT, rel));
+    if (rel.startsWith(USER_BG_PREFIX)) {
+      file = path.join(userBackgroundsDir(), path.basename(rel));
+    } else if (!file.startsWith(ROOT + path.sep)) {
+      return new Response('Forbidden', { status: 403 });
+    }
     try {
       const data = await fs.promises.readFile(file);
       const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-      return new Response(data, { headers: { 'content-type': type } });
+      // Video players ask for byte ranges so they can seek and replay.
+      const range = /bytes=(\d*)-(\d*)/.exec(request.headers.get('range') || '');
+      if (range && (range[1] || range[2])) {
+        const start = range[1] ? Number(range[1]) : Math.max(0, data.length - Number(range[2]));
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), data.length - 1) : data.length - 1;
+        if (start > end || start >= data.length) return new Response('', { status: 416 });
+        return new Response(data.subarray(start, end + 1), {
+          status: 206,
+          headers: {
+            'content-type': type,
+            'accept-ranges': 'bytes',
+            'content-range': `bytes ${start}-${end}/${data.length}`,
+          },
+        });
+      }
+      return new Response(data, { headers: { 'content-type': type, 'accept-ranges': 'bytes' } });
     } catch {
       return new Response('Not found', { status: 404 });
     }
@@ -507,6 +546,13 @@ function refreshTray() {
   const template = [
     { label: status, enabled: false },
     { label: 'Open SpeakFlow', click: openDashboard },
+    {
+      label: 'Add background videos',
+      click: () => {
+        fs.mkdirSync(userBackgroundsDir(), { recursive: true });
+        shell.openPath(userBackgroundsDir());
+      },
+    },
     { type: 'separator' },
     {
       label: 'Hold to talk',
@@ -638,6 +684,7 @@ ipcMain.on('dash:toggle', () => {
   if (state === 'idle') startDictation('dashboard');
   else if (state === 'recording') stopDictation();
 });
+ipcMain.handle('dash:backgrounds', () => userBackgrounds());
 ipcMain.on('dash:copy', (_e, text) => clipboard.writeText(String(text || '')));
 ipcMain.on('dash:clear-history', () => {
   history.items = [];

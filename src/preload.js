@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('speakflow', {
     onTranscript: (handler) => ipcRenderer.on('dash:transcript', (_e, text) => handler(text)),
     set: (patch) => ipcRenderer.send('dash:set', patch),
     toggle: () => ipcRenderer.send('dash:toggle'),
+    backgrounds: () => ipcRenderer.invoke('dash:backgrounds'),
     copy: (text) => ipcRenderer.send('dash:copy', text),
     clearHistory: () => ipcRenderer.send('dash:clear-history'),
     openAccessibility: () => ipcRenderer.send('dash:open-accessibility'),

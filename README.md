@@ -27,10 +27,14 @@ multilingual model, set the language, try dictation with the on-screen
 button, and see your word counts and recent transcripts. Transcripts are saved
 on your computer only.
 
-The dashboard background cycles through five animated nature scenes on the
-theme of sound: a shoreline, a pine forest, wildflowers, seashells, and rain
-on water. They move with your voice while you dictate. Click the scene name to
-skip to the next one.
+The dashboard background is real nature footage that cycles through five
+clips: a shoreline, a fir forest, wildflowers, shells in a tide pool, and a
+waterfall. Click the scene name to skip to the next one.
+
+To use your own videos, choose **Add background videos** in the tray menu and
+drop `.mp4` or `.webm` files into the folder that opens. They join the
+rotation the next time the dashboard opens. Credits for the bundled clips are
+in [assets/backgrounds/CREDITS.md](assets/backgrounds/CREDITS.md).
 
 ## Run from source
 
@@ -82,4 +86,5 @@ when available.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT for the code. See [LICENSE](LICENSE). The background clips are public
+domain or Creative Commons; see the credits file above.

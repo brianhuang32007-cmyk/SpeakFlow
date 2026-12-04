@@ -6,8 +6,12 @@
     <link rel="stylesheet" href="./dashboard.css" />
   </head>
   <body>
-    <!-- Animated background: five nature-and-sound scenes, drawn by scenes.js. -->
-    <div class="backdrop" aria-hidden="true"><canvas id="scene"></canvas></div>
+    <!-- Background: nature footage that cycles, played by scenes.js. -->
+    <div class="backdrop" aria-hidden="true">
+      <video id="bgA" muted playsinline preload="auto"></video>
+      <video id="bgB" muted playsinline preload="auto"></video>
+      <div class="scrim"></div>
+    </div>
 
     <header class="topbar">
       <div class="brand">
