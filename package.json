@@ -37,8 +37,7 @@
       "!node_modules/@img/**",
       "!node_modules/onnxruntime-web/dist/*.map",
       "!node_modules/@huggingface/transformers/src/**",
-      "!node_modules/@huggingface/transformers/types/**",
-      "!assets/logo.png"
+      "!node_modules/@huggingface/transformers/types/**"
     ],
     "asarUnpack": [
       "node_modules/uiohook-napi/**"

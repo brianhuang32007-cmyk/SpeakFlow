@@ -12,6 +12,11 @@ const isMac = process.platform === 'darwin';
 const ROOT = app.getAppPath();
 const selftestIndex = process.argv.indexOf('--selftest');
 const SELFTEST = selftestIndex !== -1;
+// Dev tool: `electron . --shot out.png [--demo]` saves a picture of the
+// dashboard and exits, for checking design changes.
+const shotIndex = process.argv.indexOf('--shot');
+const SHOT = shotIndex !== -1;
+const DEMO = process.argv.includes('--demo');
 
 // ------------------------------------------------------------------ options
 
@@ -19,6 +24,8 @@ const SELFTEST = selftestIndex !== -1;
 const MODELS = [
   {
     id: 'base.en',
+    name: 'Base',
+    note: 'Fastest, 200 MB',
     label: 'Base, English only (fastest, about 200 MB)',
     repo: 'onnx-community/whisper-base.en',
     dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
@@ -26,6 +33,8 @@ const MODELS = [
   },
   {
     id: 'small.en',
+    name: 'Small',
+    note: 'Sharper, 600 MB',
     label: 'Small, English only (more accurate, about 600 MB)',
     repo: 'onnx-community/whisper-small.en',
     dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
@@ -33,6 +42,8 @@ const MODELS = [
   },
   {
     id: 'large-v3-turbo',
+    name: 'Large',
+    note: '99 languages, 850 MB',
     label: 'Large v3 Turbo, 99 languages (best, about 850 MB)',
     repo: 'onnx-community/whisper-large-v3-turbo',
     dtype: { encoder_model: 'fp16', decoder_model_merged: 'q4' },
@@ -83,6 +94,85 @@ function saveSettings(patch) {
 
 const currentModel = () => MODELS.find((m) => m.id === settings.model);
 const currentHotkey = () => HOTKEYS.find((h) => h.id === settings.hotkey);
+
+// ------------------------------------------------------------------ history
+
+// Transcripts and word counts. Stored on this computer only, never audio.
+const historyFile = () => path.join(app.getPath('userData'), 'history.json');
+let history = { items: [], days: {}, totals: { words: 0, count: 0, seconds: 0 } };
+
+const dayKey = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+function loadHistory() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(historyFile(), 'utf8'));
+    history = {
+      items: Array.isArray(saved.items) ? saved.items : [],
+      days: saved.days || {},
+      totals: { words: 0, count: 0, seconds: 0, ...saved.totals },
+    };
+  } catch {}
+}
+
+function saveHistory() {
+  if (DEMO) return;
+  try {
+    fs.mkdirSync(path.dirname(historyFile()), { recursive: true });
+    fs.writeFileSync(historyFile(), JSON.stringify(history));
+  } catch (err) {
+    console.error('Could not save history:', err.message);
+  }
+}
+
+function addHistory(text, seconds, at = Date.now()) {
+  const words = text.split(/\s+/).filter(Boolean).length;
+  history.items.unshift({ text, at, seconds, words });
+  history.items.length = Math.min(history.items.length, 300);
+  const key = dayKey(new Date(at));
+  history.days[key] = (history.days[key] || 0) + words;
+  history.totals.words += words;
+  history.totals.count += 1;
+  history.totals.seconds += seconds || 0;
+}
+
+function stats() {
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    week.push({ label: d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2), words: history.days[dayKey(d)] || 0 });
+  }
+  const { words, count, seconds } = history.totals;
+  return {
+    today: week[6].words,
+    week,
+    total: words,
+    count,
+    // Compared with typing the same words at 40 words a minute.
+    minutesSaved: Math.max(0, words / 40 - seconds / 60),
+  };
+}
+
+function demoHistory() {
+  const lines = [
+    'Can you move our sync to Thursday at three? I have a midterm review that morning.',
+    'Draft a short thank you note to the recruiter and mention the systems project.',
+    'Remind me to pick up the lab notebook before section tomorrow.',
+    'The quarterly numbers look strong, but churn in the starter plan needs a closer look.',
+    'Add a retry with backoff around the upload call and log the request id on failure.',
+    'Sounds good, see you at the library around seven.',
+    'Outline for the essay: context, the two competing readings, then my argument.',
+  ];
+  const perDay = [3, 6, 2, 8, 5, 9, 4];
+  for (let back = 6; back >= 0; back--) {
+    for (let n = 0; n < perDay[6 - back] * 4; n++) {
+      const at = Date.now() - back * 86400000 - n * 1500000;
+      addHistory(lines[(n + back) % lines.length], 6, at);
+    }
+  }
+  history.items.sort((a, b) => b.at - a.at);
+}
 
 // ------------------------------------------------------- app:// file server
 
@@ -187,6 +277,85 @@ function hideOverlay() {
   hideTimer = setTimeout(() => overlay.hide(), 160);
 }
 
+// ---------------------------------------------------------------- dashboard
+
+let dashboard = null;
+
+function openDashboard() {
+  if (dashboard && !dashboard.isDestroyed()) {
+    dashboard.show();
+    return dashboard.focus();
+  }
+  dashboard = new BrowserWindow({
+    width: 1200,
+    height: 860,
+    minWidth: 860,
+    minHeight: 640,
+    show: false,
+    title: 'SpeakFlow',
+    titleBarStyle: isMac ? 'hiddenInset' : 'default',
+    trafficLightPosition: { x: 20, y: 18 },
+    // Frosted window on macOS so the desktop glows through the glass.
+    vibrancy: 'under-window',
+    visualEffectState: 'active',
+    backgroundColor: isMac && !SHOT ? '#00000000' : '#08121e',
+    webPreferences: webPreferences(),
+  });
+  dashboard.setMenuBarVisibility(false);
+  dashboard.loadURL('app://speakflow/src/dashboard.html' + (isMac && !SHOT ? '?glass=1' : ''));
+  if (!SHOT) dashboard.once('ready-to-show', () => dashboard.show());
+  if (isMac && app.dock && !SHOT) app.dock.show();
+  dashboard.on('closed', () => {
+    dashboard = null;
+    if (isMac && app.dock) app.dock.hide();
+  });
+}
+
+function statusShort() {
+  if (state === 'recording') return 'Listening';
+  if (state === 'transcribing') return 'Transcribing';
+  if (modelStatus.state !== 'ready') return modelStatusText();
+  if (!hookRunning) return 'Needs Accessibility';
+  return 'Ready';
+}
+
+function dashboardState() {
+  return {
+    settings,
+    models: MODELS.map(({ id, name, note, multilingual }) => ({ id, name, note, multilingual })),
+    hotkeys: HOTKEYS.map(({ id, label }) => ({ id, label })),
+    languages: LANGUAGES,
+    model: modelStatus,
+    dictation: state,
+    statusShort: statusShort(),
+    needsAccess: modelStatus.state === 'ready' && !hookRunning,
+    packaged: app.isPackaged,
+    lastTranscript,
+    stats: stats(),
+    history: history.items.slice(0, 40).map(({ text, at }) => ({ text, at })),
+  };
+}
+
+function sendToDashboard(channel, payload) {
+  if (dashboard && !dashboard.isDestroyed()) dashboard.webContents.send(channel, payload);
+}
+
+function applySettings(patch) {
+  const clean = {};
+  if (HOTKEYS.some((h) => h.id === patch.hotkey)) clean.hotkey = patch.hotkey;
+  if (LANGUAGES.some(([code]) => code === patch.language)) clean.language = patch.language;
+  if (typeof patch.launchAtLogin === 'boolean' && app.isPackaged) {
+    app.setLoginItemSettings({ openAtLogin: patch.launchAtLogin });
+    clean.launchAtLogin = patch.launchAtLogin;
+  }
+  const model = MODELS.find((m) => m.id === patch.model);
+  if (model && model.id !== settings.model) {
+    clean.model = model.id;
+    if (worker) worker.webContents.send('worker:command', { type: 'load', model });
+  }
+  saveSettings(clean);
+}
+
 // --------------------------------------------------------------- dictation
 
 let state = 'idle';            // idle | recording | transcribing
@@ -194,6 +363,7 @@ let recordingStartedAt = 0;
 let modelStatus = { state: 'starting' };
 let lastTranscript = '';
 let hookRunning = false;
+let dictationSource = 'hotkey'; // hotkey: paste into the focused app. dashboard: show in the window.
 
 function modelStatusText() {
   switch (modelStatus.state) {
@@ -205,13 +375,14 @@ function modelStatusText() {
   }
 }
 
-function startDictation() {
+function startDictation(source = 'hotkey') {
   if (state !== 'idle') return;
   if (modelStatus.state !== 'ready') {
     showOverlay(modelStatus.state === 'error' ? 'error' : 'busy', modelStatusText(), 1800);
     return;
   }
   state = 'recording';
+  dictationSource = source;
   recordingStartedAt = Date.now();
   worker.webContents.send('worker:command', { type: 'start' });
   showOverlay('recording', 'Listening');
@@ -266,8 +437,11 @@ function handleResult(result) {
   if (result.error) return showOverlay('error', result.error.slice(0, 60), 2500);
   if (!result.text) return showOverlay('error', 'Did not catch that', 1200);
   lastTranscript = result.text;
+  addHistory(result.text, result.seconds);
+  saveHistory();
   hideOverlay();
-  pasteText(result.text);
+  if (dictationSource === 'dashboard') sendToDashboard('dash:transcript', result.text);
+  else pasteText(result.text);
   refreshTray();
 }
 
@@ -320,6 +494,7 @@ function trayIcon() {
 }
 
 function refreshTray() {
+  sendToDashboard('dash:state', dashboardState());
   if (!tray) return;
   const hotkey = currentHotkey();
   let status = modelStatusText();
@@ -333,6 +508,7 @@ function refreshTray() {
 
   const template = [
     { label: status, enabled: false },
+    { label: 'Open SpeakFlow', click: openDashboard },
     { type: 'separator' },
     {
       label: 'Hold to talk',
@@ -349,10 +525,7 @@ function refreshTray() {
         label: m.label,
         type: 'radio',
         checked: m.id === settings.model,
-        click: () => {
-          saveSettings({ model: m.id });
-          worker.webContents.send('worker:command', { type: 'load', model: m });
-        },
+        click: () => applySettings({ model: m.id }),
       })),
     },
     {
@@ -376,10 +549,7 @@ function refreshTray() {
       type: 'checkbox',
       checked: settings.launchAtLogin,
       enabled: app.isPackaged,
-      click: (item) => {
-        app.setLoginItemSettings({ openAtLogin: item.checked });
-        saveSettings({ launchAtLogin: item.checked });
-      },
+      click: (item) => applySettings({ launchAtLogin: item.checked }),
     },
   ];
   if (isMac && !hookRunning) {
@@ -459,21 +629,57 @@ ipcMain.on('worker:status', (_e, status) => {
 });
 
 ipcMain.on('worker:level', (_e, level) => {
-  if (state === 'recording' && overlay && !overlay.isDestroyed()) {
-    overlay.webContents.send('overlay:update', { level });
-  }
+  if (state !== 'recording') return;
+  if (overlay && !overlay.isDestroyed()) overlay.webContents.send('overlay:update', { level });
+  sendToDashboard('dash:level', level);
+});
+
+ipcMain.handle('dash:state', () => dashboardState());
+ipcMain.on('dash:set', (_e, patch) => applySettings(patch || {}));
+ipcMain.on('dash:toggle', () => {
+  if (state === 'idle') startDictation('dashboard');
+  else if (state === 'recording') stopDictation();
+});
+ipcMain.on('dash:copy', (_e, text) => clipboard.writeText(String(text || '')));
+ipcMain.on('dash:clear-history', () => {
+  history.items = [];
+  lastTranscript = '';
+  saveHistory();
+  refreshTray();
+});
+ipcMain.on('dash:open-accessibility', () => {
+  accessibilityGranted(true);
+  shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
 });
 
 ipcMain.on('worker:result', (_e, result) => handleResult(result));
 
 // --------------------------------------------------------------------- boot
 
-if (!SELFTEST && !app.requestSingleInstanceLock()) {
+if (!SELFTEST && !SHOT && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.whenReady().then(async () => {
     loadSettings();
     serveAppFiles();
+
+    if (SHOT) {
+      if (DEMO) demoHistory();
+      else loadHistory();
+      modelStatus = { state: 'ready', device: 'webgpu' };
+      hookRunning = true;
+      if (DEMO) lastTranscript = '';
+      openDashboard();
+      dashboard.webContents.once('did-finish-load', () => {
+        setTimeout(async () => {
+          const image = await dashboard.webContents.capturePage();
+          fs.writeFileSync(process.argv[shotIndex + 1], image.toPNG());
+          app.exit(0);
+        }, 900);
+      });
+      return;
+    }
+    loadHistory();
 
     if (SELFTEST) {
       const modelArg = process.argv.indexOf('--model');
@@ -497,8 +703,12 @@ if (!SELFTEST && !app.requestSingleInstanceLock()) {
     createOverlay();
     refreshTray();
     waitForAccessibility();
+    tray.on('double-click', openDashboard);
+    openDashboard();
   });
 
+  app.on('second-instance', openDashboard);
+  app.on('activate', () => { if (!SELFTEST && !SHOT) openDashboard(); });
   // Tray apps keep running with no visible windows.
   app.on('window-all-closed', () => {});
   app.on('will-quit', () => {

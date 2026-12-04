@@ -11,6 +11,8 @@ and your words are typed into whatever app you are using.
 - Works in any app that accepts paste
 - macOS, Windows, and Linux (built with Electron)
 
+<p align="center"><img src="docs/dashboard.png" width="820" alt="SpeakFlow dashboard"></p>
+
 ## How to use it
 
 1. Start SpeakFlow. A microphone icon appears in the menu bar (macOS) or the
@@ -19,8 +21,11 @@ and your words are typed into whatever app you are using.
 3. Click into any text field, hold **Right Option** (Right Alt on Windows and
    Linux), speak, and release. The text appears where your cursor is.
 
-Click the tray icon to change the hold-to-talk key, pick a bigger or
-multilingual model, set the language, or copy the last transcript.
+The dashboard opens when SpeakFlow starts, and again from **Open SpeakFlow** in
+the tray menu. Use it to change the hold-to-talk key, pick a bigger or
+multilingual model, set the language, try dictation with the on-screen
+button, and see your word counts and recent transcripts. Transcripts are saved
+on your computer only.
 
 ## Run from source
 
@@ -66,7 +71,6 @@ when available.
 
 ## Roadmap
 
-- Settings dashboard window
 - Floating on-screen speak button
 - Custom shortcut and hands-free toggle mode
 - Optional AI clean-up of transcripts through the Claude CLI or OpenAI GPT

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SpeakFlow</title>
+    <link rel="stylesheet" href="./dashboard.css" />
+  </head>
+  <body>
+    <!-- Soft light field behind the glass, built from the logo's signal line. -->
+    <div class="backdrop" aria-hidden="true">
+      <div class="glow glow-a"></div>
+      <div class="glow glow-b"></div>
+      <div class="glow glow-c"></div>
+      <svg class="signal" viewBox="0 0 1200 420" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="sig" x1="0" x2="1">
+            <stop offset="0" stop-color="#7cc4dc" stop-opacity="0" />
+            <stop offset="0.3" stop-color="#7cc4dc" stop-opacity="0.55" />
+            <stop offset="0.7" stop-color="#4f9fd0" stop-opacity="0.55" />
+            <stop offset="1" stop-color="#4f9fd0" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M0 250 H400 c34 0 46 22 46 52 v40 c0 30 52 30 52 0 V120 c0 -58 84 -58 84 0 v150 c0 30 50 30 50 0 v-70 c0 -40 58 -40 58 0 v20 c0 22 14 30 36 30 H1200"
+              fill="none" stroke="url(#sig)" stroke-width="11" stroke-linecap="round" />
+      </svg>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <img src="../assets/logo.png" alt="" />
+        <div>
+          <strong>SpeakFlow</strong>
+          <span>Dashboard</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="chip" id="statusChip"><i class="dot"></i><span id="statusText">Starting</span></div>
+        <div class="chip quiet" id="engineChip" hidden></div>
+      </div>
+    </header>
+
+    <nav class="rail" aria-label="Sections">
+      <button class="orb active" data-target="top" title="Overview" aria-label="Overview">
+        <svg viewBox="0 0 24 24"><path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4v-5.5h-5v5.5h-4A1.5 1.5 0 0 1 4 19z" /></svg>
+      </button>
+      <button class="orb" data-target="cardShortcut" title="Shortcut" aria-label="Shortcut">
+        <svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2.5" /><path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17.5 10.5h.01M8 14h8" /></svg>
+      </button>
+      <button class="orb" data-target="cardModel" title="Speech model" aria-label="Speech model">
+        <svg viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2" /></svg>
+      </button>
+      <button class="orb" data-target="cardAI" title="AI clean-up" aria-label="AI clean-up">
+        <svg viewBox="0 0 24 24"><path d="M11 4.5 12.6 9a2 2 0 0 0 1.3 1.3l4.6 1.6-4.6 1.6a2 2 0 0 0-1.3 1.3L11 19.5l-1.6-4.7a2 2 0 0 0-1.3-1.3L3.5 11.9l4.6-1.6A2 2 0 0 0 9.4 9zM18.5 3.5v3M17 5h3" /></svg>
+      </button>
+      <button class="orb" data-target="cardHistory" title="Recent transcripts" aria-label="Recent transcripts">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></svg>
+      </button>
+    </nav>
+
+    <main id="top">
+      <section class="hero">
+        <p class="hero-lead" id="heroLead">Speak anywhere</p>
+        <p class="hero-line" id="heroLine"><i class="caret"></i><span id="heroText">Hold Right Option, then talk</span></p>
+      </section>
+
+      <div class="toolbar">
+        <button class="orb small" id="copyLast" title="Copy last transcript" aria-label="Copy last transcript" disabled>
+          <svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" /><path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" /></svg>
+        </button>
+        <button class="pill" id="accessBtn" hidden>
+          <svg viewBox="0 0 24 24"><path d="M12 3.5 5 6.2v5.3c0 4.2 2.9 7.3 7 9 4.1-1.7 7-4.8 7-9V6.2z" /></svg>
+          Allow Accessibility
+        </button>
+        <label class="pill switch-pill" id="loginPill">
+          <span>Launch at login</span>
+          <input type="checkbox" id="loginToggle" />
+          <i class="switch"></i>
+        </label>
+      </div>
+
+      <section class="board">
+        <!-- Shortcut -->
+        <article class="glass card span2" id="cardShortcut">
+          <header>
+            <span class="tile"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2.5" /><path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17.5 10.5h.01M8 14h8" /></svg></span>
+            <h2>Shortcut</h2>
+            <span class="meta">Right-side keys</span>
+          </header>
+          <div class="keycap-row">
+            <div class="keycap"><span id="keySide">right</span><b id="keyName">option</b></div>
+            <p class="note">Hold it, speak, let go. The text lands where your cursor is.</p>
+          </div>
+          <div class="segmented" id="hotkeyChoices" role="radiogroup" aria-label="Hold to talk key"></div>
+        </article>
+
+        <!-- Speech model -->
+        <article class="glass card span2" id="cardModel">
+          <header>
+            <span class="tile"><svg viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2" /></svg></span>
+            <h2>Speech model</h2>
+            <span class="meta" id="modelMeta">On device</span>
+          </header>
+          <div class="options" id="modelChoices" role="radiogroup" aria-label="Speech model"></div>
+          <div class="progress" id="modelProgress" hidden><i></i></div>
+          <label class="field">
+            <span>Language</span>
+            <select id="language"></select>
+          </label>
+        </article>
+
+        <!-- AI clean-up -->
+        <article class="glass card span2" id="cardAI">
+          <header>
+            <span class="tile"><svg viewBox="0 0 24 24"><path d="M11 4.5 12.6 9a2 2 0 0 0 1.3 1.3l4.6 1.6-4.6 1.6a2 2 0 0 0-1.3 1.3L11 19.5l-1.6-4.7a2 2 0 0 0-1.3-1.3L3.5 11.9l4.6-1.6A2 2 0 0 0 9.4 9zM18.5 3.5v3M17 5h3" /></svg></span>
+            <h2>AI clean-up</h2>
+            <span class="meta">Not available yet</span>
+          </header>
+          <p class="note">Removes filler words and fixes punctuation before the text is typed.</p>
+          <div class="segmented" role="radiogroup" aria-label="AI provider" aria-disabled="true">
+            <button class="seg on" disabled>Off</button>
+            <button class="seg" disabled>Claude CLI</button>
+            <button class="seg" disabled>GPT</button>
+          </div>
+          <p class="fine">Claude CLI will use your existing Claude plan. GPT will need your own OpenAI key.</p>
+        </article>
+
+        <!-- Speak -->
+        <article class="glass card tall" id="cardSpeak">
+          <header>
+            <h2>Try it here</h2>
+            <span class="meta" id="speakMeta"></span>
+          </header>
+          <div class="gauge">
+            <svg viewBox="0 0 260 150" id="gaugeSvg" aria-hidden="true"></svg>
+            <button class="mic" id="micBtn" aria-label="Start dictating">
+              <svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></svg>
+            </button>
+          </div>
+          <p class="speak-state" id="speakState">Click and speak</p>
+          <p class="fine center" id="speakHint">Text from this button appears at the top of this window. The shortcut types into other apps.</p>
+        </article>
+
+        <!-- Words -->
+        <article class="glass card span3" id="cardWords">
+          <header>
+            <h2>Words dictated</h2>
+            <span class="meta">Last 7 days</span>
+          </header>
+          <div class="words-body">
+            <div class="big">
+              <b id="wordsToday">0</b>
+              <span>today</span>
+            </div>
+            <div class="bars" id="weekBars"></div>
+          </div>
+          <footer class="stats">
+            <div><span>All time</span><b id="statTotal">0</b></div>
+            <div><span>Dictations</span><b id="statCount">0</b></div>
+            <div><span>Typing time saved</span><b id="statSaved">0 min</b></div>
+          </footer>
+        </article>
+
+        <!-- History -->
+        <article class="glass card span3" id="cardHistory">
+          <header>
+            <h2>Recent transcripts</h2>
+            <button class="text-btn" id="clearHistory" hidden>Clear history</button>
+          </header>
+          <ul class="history" id="historyList"></ul>
+          <p class="empty" id="historyEmpty">Nothing here yet. Your dictations are saved on this computer only.</p>
+        </article>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status"></div>
+    <script src="./dashboard.js"></script>
+  </body>
+</html>

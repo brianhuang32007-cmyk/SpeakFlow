@@ -11,4 +11,17 @@ contextBridge.exposeInMainWorld('speakflow', {
 
   // Overlay page
   onOverlay: (handler) => ipcRenderer.on('overlay:update', (_e, state) => handler(state)),
+
+  // Dashboard page
+  dash: {
+    getState: () => ipcRenderer.invoke('dash:state'),
+    onState: (handler) => ipcRenderer.on('dash:state', (_e, s) => handler(s)),
+    onLevel: (handler) => ipcRenderer.on('dash:level', (_e, level) => handler(level)),
+    onTranscript: (handler) => ipcRenderer.on('dash:transcript', (_e, text) => handler(text)),
+    set: (patch) => ipcRenderer.send('dash:set', patch),
+    toggle: () => ipcRenderer.send('dash:toggle'),
+    copy: (text) => ipcRenderer.send('dash:copy', text),
+    clearHistory: () => ipcRenderer.send('dash:clear-history'),
+    openAccessibility: () => ipcRenderer.send('dash:open-accessibility'),
+  },
 });

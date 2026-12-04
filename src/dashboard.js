@@ -1,0 +1,225 @@
+// Dashboard page: draws the current state sent by the main process and
+// sends the user's choices back. It holds no state of its own.
+const api = window.speakflow;
+const $ = (id) => document.getElementById(id);
+
+if (new URLSearchParams(location.search).has('glass')) document.documentElement.classList.add('glass');
+
+let state = null;
+let localTranscript = '';
+
+const COPY_ICON =
+  '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" />' +
+  '<path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" /></svg>';
+
+// ------------------------------------------------------------------ gauge
+
+const TICKS = 41;
+const ticks = [];
+(function buildGauge() {
+  const svg = $('gaugeSvg');
+  const cx = 130, cy = 140, inner = 96, outer = 122;
+  for (let i = 0; i < TICKS; i++) {
+    const angle = Math.PI + (i / (TICKS - 1)) * Math.PI;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', (cx + Math.cos(angle) * inner).toFixed(1));
+    line.setAttribute('y1', (cy + Math.sin(angle) * inner).toFixed(1));
+    line.setAttribute('x2', (cx + Math.cos(angle) * outer).toFixed(1));
+    line.setAttribute('y2', (cy + Math.sin(angle) * outer).toFixed(1));
+    svg.appendChild(line);
+    ticks.push(line);
+  }
+})();
+
+let shownLevel = 0;
+function setLevel(level) {
+  // Rise fast, fall slowly, so the gauge reads like a meter and not a flicker.
+  shownLevel = level > shownLevel ? level : shownLevel * 0.82;
+  const lit = Math.round(shownLevel * TICKS);
+  ticks.forEach((t, i) => {
+    t.classList.toggle('lit', i < lit);
+    t.classList.toggle('hot', i < lit && i >= TICKS * 0.72);
+  });
+}
+
+// ----------------------------------------------------------------- render
+
+function toast(message) {
+  const el = $('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove('show'), 1400);
+}
+
+function copy(text) {
+  api.dash.copy(text);
+  toast('Copied');
+}
+
+function formatTime(at) {
+  const d = new Date(at);
+  const today = new Date().toDateString() === d.toDateString();
+  return today
+    ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function render() {
+  const s = state;
+  const hotkey = s.hotkeys.find((h) => h.id === s.settings.hotkey);
+  const model = s.models.find((m) => m.id === s.settings.model);
+  const ready = s.model.state === 'ready';
+  const busy = s.dictation !== 'idle';
+
+  // Status chips
+  const chip = $('statusChip');
+  chip.className = 'chip ' + (busy ? 'live' : !ready || s.needsAccess ? 'warn' : 'ready');
+  $('statusText').textContent = s.statusShort;
+  const engine = $('engineChip');
+  engine.hidden = !ready;
+  engine.textContent = s.model.device === 'webgpu' ? 'Running on your GPU' : 'Running on your CPU';
+
+  // Hero
+  const said = localTranscript || s.lastTranscript;
+  let lead = 'Speak anywhere';
+  let line = `Hold ${hotkey.label}, then talk`;
+  let isSaid = false;
+  if (s.dictation === 'recording') { lead = 'Listening'; line = 'Go ahead, I am listening'; }
+  else if (s.dictation === 'transcribing') { lead = 'Transcribing'; line = 'Turning that into text'; }
+  else if (!ready) { lead = s.statusShort; line = s.model.state === 'error' ? 'Check your connection, then pick the model again' : 'This happens once'; }
+  else if (s.needsAccess) { lead = 'One permission to go'; line = 'Allow SpeakFlow under Accessibility'; }
+  else if (said) { lead = 'You said'; line = said; isSaid = true; }
+  $('heroLead').textContent = lead;
+  $('heroText').textContent = line;
+  $('heroLine').classList.toggle('said', isSaid);
+  $('heroLine').classList.toggle('long', line.length > 90);
+
+  // Toolbar
+  $('copyLast').disabled = !said;
+  $('accessBtn').hidden = !s.needsAccess;
+  $('loginToggle').checked = s.settings.launchAtLogin;
+  $('loginToggle').disabled = !s.packaged;
+  $('loginPill').classList.toggle('disabled', !s.packaged);
+
+  // Shortcut
+  const [side, ...rest] = hotkey.label.toLowerCase().split(' ');
+  $('keySide').textContent = side;
+  $('keyName').textContent = rest.join(' ');
+  const hk = $('hotkeyChoices');
+  hk.replaceChildren(...s.hotkeys.map((h) => {
+    const b = document.createElement('button');
+    b.className = 'seg' + (h.id === hotkey.id ? ' on' : '');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', h.id === hotkey.id);
+    b.textContent = h.label.split(' ').slice(1).join(' ');
+    b.title = 'Hold ' + h.label;
+    b.onclick = () => api.dash.set({ hotkey: h.id });
+    return b;
+  }));
+
+  // Model
+  $('modelChoices').replaceChildren(...s.models.map((m) => {
+    const b = document.createElement('button');
+    b.className = 'option' + (m.id === model.id ? ' on' : '');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', m.id === model.id);
+    const radio = document.createElement('i');
+    radio.className = 'radio';
+    const name = document.createElement('b');
+    name.textContent = m.name;
+    const note = document.createElement('span');
+    note.textContent = m.note;
+    b.append(radio, name, note);
+    b.onclick = () => api.dash.set({ model: m.id });
+    return b;
+  }));
+  const loading = s.model.state === 'loading';
+  $('modelProgress').hidden = !loading;
+  $('modelProgress').firstElementChild.style.width = (s.model.percent || 0) + '%';
+  $('modelMeta').textContent = loading ? `Downloading ${s.model.percent || 0}%` : 'On device';
+
+  const lang = $('language');
+  if (!lang.options.length) {
+    for (const [code, label] of s.languages) lang.add(new Option(label, code));
+  }
+  lang.disabled = !model.multilingual;
+  lang.value = model.multilingual ? s.settings.language : 'en';
+
+  // Speak
+  const mic = $('micBtn');
+  mic.classList.toggle('live', s.dictation === 'recording');
+  mic.disabled = !ready || s.dictation === 'transcribing';
+  mic.setAttribute('aria-label', s.dictation === 'recording' ? 'Stop dictating' : 'Start dictating');
+  $('speakState').textContent =
+    s.dictation === 'recording' ? 'Listening. Click to finish'
+    : s.dictation === 'transcribing' ? 'Transcribing'
+    : ready ? 'Click and speak' : s.statusShort;
+  $('speakMeta').textContent = model.name;
+  if (s.dictation !== 'recording') { shownLevel = 0; setLevel(0); }
+
+  // Words
+  $('wordsToday').textContent = s.stats.today.toLocaleString();
+  $('statTotal').textContent = s.stats.total.toLocaleString();
+  $('statCount').textContent = s.stats.count.toLocaleString();
+  const saved = s.stats.minutesSaved;
+  $('statSaved').textContent = saved >= 90 ? (saved / 60).toFixed(1) + ' hr' : Math.round(saved) + ' min';
+  const max = Math.max(1, ...s.stats.week.map((d) => d.words));
+  $('weekBars').replaceChildren(...s.stats.week.map((d, i) => {
+    const col = document.createElement('div');
+    col.className = 'bar' + (i === s.stats.week.length - 1 ? ' today' : '');
+    col.title = `${d.words.toLocaleString()} words`;
+    const bar = document.createElement('i');
+    bar.style.height = Math.max(6, Math.round((d.words / max) * 100)) + '%';
+    const label = document.createElement('span');
+    label.textContent = d.label;
+    col.append(bar, label);
+    return col;
+  }));
+
+  // History
+  $('historyEmpty').hidden = s.history.length > 0;
+  $('clearHistory').hidden = s.history.length === 0;
+  $('historyList').hidden = s.history.length === 0;
+  $('historyList').replaceChildren(...s.history.map((item) => {
+    const li = document.createElement('li');
+    const time = document.createElement('time');
+    time.textContent = formatTime(item.at);
+    const p = document.createElement('p');
+    p.textContent = item.text;
+    p.title = item.text;
+    const b = document.createElement('button');
+    b.innerHTML = COPY_ICON;
+    b.setAttribute('aria-label', 'Copy this transcript');
+    b.onclick = () => copy(item.text);
+    li.append(time, p, b);
+    return li;
+  }));
+}
+
+// ----------------------------------------------------------------- events
+
+$('micBtn').onclick = () => api.dash.toggle();
+$('copyLast').onclick = () => copy(localTranscript || state.lastTranscript);
+$('accessBtn').onclick = () => api.dash.openAccessibility();
+$('loginToggle').onchange = (e) => api.dash.set({ launchAtLogin: e.target.checked });
+$('language').onchange = (e) => api.dash.set({ language: e.target.value });
+$('clearHistory').onclick = () => { localTranscript = ''; api.dash.clearHistory(); toast('History cleared'); };
+
+document.querySelectorAll('.rail .orb').forEach((orb) => {
+  orb.onclick = () => {
+    document.querySelectorAll('.rail .orb').forEach((o) => o.classList.toggle('active', o === orb));
+    const target = $(orb.dataset.target);
+    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (target.classList.contains('card')) {
+      target.classList.remove('flash');
+      void target.offsetWidth;
+      target.classList.add('flash');
+    }
+  };
+});
+
+api.dash.onState((next) => { state = next; render(); });
+api.dash.onLevel((level) => setLevel(level));
+api.dash.onTranscript((text) => { localTranscript = text; if (state) render(); });
+api.dash.getState().then((s) => { state = s; render(); });
