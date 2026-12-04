@@ -23,8 +23,7 @@ and your words are typed into whatever app you are using.
 
 The dashboard opens when SpeakFlow starts, and again from **Open SpeakFlow** in
 the tray menu. Use it to change the hold-to-talk key, pick a bigger or
-multilingual model, set the language, try dictation with the on-screen
-button, and see your word counts and recent transcripts. Transcripts are saved
+multilingual model, set the language, and see your recent transcripts. Transcripts are saved
 on your computer only.
 
 The dashboard background is real footage that cycles through three clips: a
@@ -83,7 +82,7 @@ when available.
 
 - **Your own shortcut.** In the Shortcut card choose Other, then press the
   key you want to hold. Modifier keys and function keys work.
-- **Floating button.** Turn it on in the Try it here card to get a small
+- **Floating button.** Turn it on in the Options card to get a small
   round button that stays on screen. Click it to start and stop dictating,
   drag it to move it.
 - **AI clean-up (optional, off by default).** Removes filler words and fixes

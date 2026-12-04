@@ -159,24 +159,6 @@ function addHistory(text, seconds, at = Date.now()) {
   history.totals.seconds += seconds || 0;
 }
 
-function stats() {
-  const week = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    week.push({ label: d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2), words: history.days[dayKey(d)] || 0 });
-  }
-  const { words, count, seconds } = history.totals;
-  return {
-    today: week[6].words,
-    week,
-    total: words,
-    count,
-    // Compared with typing the same words at 40 words a minute.
-    minutesSaved: Math.max(0, words / 40 - seconds / 60),
-  };
-}
-
 function demoHistory() {
   const lines = [
     'Can you move our sync to Thursday at three? I have a midterm review that morning.',
@@ -422,8 +404,8 @@ function openDashboard() {
   dashboard = new BrowserWindow({
     width: 1200,
     height: 860,
-    minWidth: 980,
-    minHeight: 640,
+    minWidth: 1120,
+    minHeight: 700,
     show: false,
     title: 'SpeakFlow',
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
@@ -466,7 +448,6 @@ function dashboardState() {
     needsAccess: modelStatus.state === 'ready' && !hookRunning,
     packaged: app.isPackaged,
     lastTranscript,
-    stats: stats(),
     history: history.items.slice(0, 40).map(({ text, at }) => ({ text, at })),
   };
 }
@@ -625,7 +606,6 @@ let recordingStartedAt = 0;
 let modelStatus = { state: 'starting' };
 let lastTranscript = '';
 let hookRunning = false;
-let dictationSource = 'hotkey'; // hotkey or button: paste into the focused app. dashboard: show in the window.
 let capturingKey = false;       // true while the dashboard is waiting for a new shortcut key
 
 function modelStatusText() {
@@ -646,7 +626,6 @@ function startDictation(source = 'hotkey') {
     return;
   }
   state = 'recording';
-  dictationSource = source;
   recordingStartedAt = Date.now();
   worker.webContents.send('worker:command', { type: 'start' });
   showOverlay('recording', 'Listening');
@@ -714,8 +693,7 @@ async function handleResult(result) {
   addHistory(text, result.seconds);
   saveHistory();
   hideOverlay();
-  if (dictationSource === 'dashboard') sendToDashboard('dash:transcript', text);
-  else pasteText(text);
+  pasteText(text);
   refreshTray();
 }
 
@@ -912,7 +890,6 @@ ipcMain.on('worker:status', (_e, status) => {
 ipcMain.on('worker:level', (_e, level) => {
   if (state !== 'recording') return;
   if (overlay && !overlay.isDestroyed()) overlay.webContents.send('overlay:update', { level });
-  sendToDashboard('dash:level', level);
 });
 
 ipcMain.handle('dash:state', () => dashboardState());
@@ -945,10 +922,6 @@ ipcMain.on('overlay:drag-end', () => {
   dockFloatingButton();
 });
 
-ipcMain.on('dash:toggle', () => {
-  if (state === 'idle') startDictation('dashboard');
-  else if (state === 'recording') stopDictation();
-});
 ipcMain.handle('dash:backgrounds', () => userBackgrounds());
 ipcMain.on('dash:copy', (_e, text) => clipboard.writeText(String(text || '')));
 ipcMain.on('dash:clear-history', () => {

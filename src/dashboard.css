@@ -93,7 +93,7 @@ body.bg-classic .classic { opacity: 1; }
 .brand strong { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; }
 .brand span { display: block; font-size: 11.5px; color: var(--text-2); }
 
-.top-actions { display: flex; gap: 8px; -webkit-app-region: no-drag; }
+.top-actions { display: flex; align-items: center; gap: 8px; -webkit-app-region: no-drag; }
 .chip {
   display: flex; align-items: center; gap: 8px;
   height: 36px; padding: 0 15px; border-radius: 18px;
@@ -139,10 +139,10 @@ main {
 }
 
 .hero {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  height: 238px; padding: 0 120px;
-  margin-top: -34px;
+  min-height: 170px; padding: 26px 120px 30px;
+  justify-content: center;
   text-align: center;
 }
 .hero-lead { font-size: 15px; font-weight: 600; letter-spacing: 0; color: #d6f0fb; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55); }
@@ -177,13 +177,13 @@ main {
   transition: background 160ms var(--ease), transform 160ms var(--ease);
 }
 .pill svg { width: 16px; height: 16px; }
-.bg-choice { margin: 0 0 0 60px; padding: 3px; backdrop-filter: blur(24px) saturate(160%); background: rgba(9, 16, 26, 0.5); }
+.bg-choice { margin: 0 0 0 6px; padding: 3px; backdrop-filter: blur(24px) saturate(160%); background: rgba(9, 16, 26, 0.5); }
 .bg-choice .seg { flex: 0 0 70px; width: 70px; padding: 0; }
-.scene-pill { margin: 0 auto 0 0; width: 150px; justify-content: center; }
+.scene-pill { width: 150px; justify-content: center; }
 .scene-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Named color choices for the Classic background. Every button is the same
    fixed width, so nothing shifts when the selection or a label changes. */
-.hues { margin: 0 auto 0 0; padding: 3px; backdrop-filter: blur(24px) saturate(160%); background: rgba(9, 16, 26, 0.5); }
+.hues { padding: 3px; backdrop-filter: blur(24px) saturate(160%); background: rgba(9, 16, 26, 0.5); }
 .hues .seg { flex: 0 0 70px; width: 70px; padding: 0; }
 .scene-pill:hover { color: var(--text); }
 .pill:hover { background: var(--glass-strong); }
@@ -210,11 +210,13 @@ main {
 .board {
   flex: 1 1 auto;
   display: grid; gap: 12px;
-  grid-template-columns: repeat(6, minmax(0, 1fr)) 286px;
-  grid-template-rows: auto minmax(206px, 1fr);
+  flex: 0 0 auto;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: auto 236px;
 }
 .span2 { grid-column: span 2; }
 .span3 { grid-column: span 3; }
+.span4 { grid-column: span 4; }
 .tall { grid-column: 7; grid-row: 1 / span 2; }
 
 .glass {
@@ -276,7 +278,8 @@ main {
 #cardAI .fine { margin-top: 8px; }
 .keycap.recording { box-shadow: var(--edge), 0 0 0 2px #fff; }
 .keycap.recording b { font-size: 12.5px; }
-.float-pill { align-self: stretch; justify-content: space-between; margin-top: 12px; }
+.option-row { align-self: stretch; justify-content: space-between; margin-top: 10px; }
+#cardOptions .fine { margin: 7px 4px 4px; }
 #cardAI .segmented { margin-top: 0; }
 
 /* Speech model */
@@ -391,13 +394,11 @@ main {
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 @media (max-width: 1100px) {
-  .board { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: auto; }
-  .tall { grid-column: 1 / -1; grid-row: auto; }
-  .hero { padding: 0 80px; }
+  .hero { padding: 20px 60px; }
 }
 @media (max-width: 820px) {
-  .span2, .span3 { grid-column: 1 / -1; }
-  .rail { display: none; }
+  .span2, .span3, .span4 { grid-column: 1 / -1; }
+  .board { grid-template-rows: auto; }
   .hero { padding: 0 16px; height: auto; margin: 12px 0 20px; }
   .hero-line { font-size: 28px; }
 }

@@ -14,43 +14,12 @@ const HUES = [
   { id: 'blue-teal', name: 'Ocean', colors: 'Blue and teal', a: '56, 189, 248', b: '45, 212, 191' },
   { id: 'rose-amber', name: 'Blossom', colors: 'Rose and amber', a: '251, 113, 133', b: '251, 191, 36' },
 ];
-let localTranscript = '';
 let recordingKey = false;  // waiting for the user to press a new shortcut key
 let keyError = false;
 
 const COPY_ICON =
   '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" />' +
   '<path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" /></svg>';
-
-// ------------------------------------------------------------------ gauge
-
-const TICKS = 41;
-const ticks = [];
-(function buildGauge() {
-  const svg = $('gaugeSvg');
-  const cx = 130, cy = 140, inner = 96, outer = 122;
-  for (let i = 0; i < TICKS; i++) {
-    const angle = Math.PI + (i / (TICKS - 1)) * Math.PI;
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    line.setAttribute('x1', (cx + Math.cos(angle) * inner).toFixed(1));
-    line.setAttribute('y1', (cy + Math.sin(angle) * inner).toFixed(1));
-    line.setAttribute('x2', (cx + Math.cos(angle) * outer).toFixed(1));
-    line.setAttribute('y2', (cy + Math.sin(angle) * outer).toFixed(1));
-    svg.appendChild(line);
-    ticks.push(line);
-  }
-})();
-
-let shownLevel = 0;
-function setLevel(level) {
-  // Rise fast, fall slowly, so the gauge reads like a meter and not a flicker.
-  shownLevel = level > shownLevel ? level : shownLevel * 0.82;
-  const lit = Math.round(shownLevel * TICKS);
-  ticks.forEach((t, i) => {
-    t.classList.toggle('lit', i < lit);
-    t.classList.toggle('hot', i < lit && i >= TICKS * 0.72);
-  });
-}
 
 // ----------------------------------------------------------------- render
 
@@ -86,12 +55,9 @@ function render() {
   const chip = $('statusChip');
   chip.className = 'chip ' + (busy ? 'live' : !ready || s.needsAccess ? 'warn' : 'ready');
   $('statusText').textContent = s.statusShort;
-  const engine = $('engineChip');
-  engine.hidden = !ready;
-  engine.textContent = s.model.device === 'webgpu' ? 'Running on your GPU' : 'Running on your CPU';
 
   // Hero
-  const said = localTranscript || s.lastTranscript;
+  const said = s.lastTranscript;
   let lead = 'Speak anywhere';
   let line = `Hold ${hotkey.label}, then talk`;
   let isSaid = false;
@@ -130,9 +96,9 @@ function render() {
     b.setAttribute('aria-checked', on);
   });
 
-  // Toolbar
-  $('copyLast').disabled = !said;
+  // Options
   $('accessBtn').hidden = !s.needsAccess;
+  $('floatToggle').checked = !!s.settings.floatingButton;
   $('loginToggle').checked = s.settings.launchAtLogin;
   $('loginToggle').disabled = !s.packaged;
   $('loginPill').classList.toggle('disabled', !s.packaged);
@@ -223,38 +189,6 @@ function render() {
   lang.disabled = !model.multilingual;
   lang.value = model.multilingual ? s.settings.language : 'en';
 
-  // Speak
-  const mic = $('micBtn');
-  mic.classList.toggle('live', s.dictation === 'recording');
-  mic.disabled = !ready || s.dictation === 'transcribing';
-  mic.setAttribute('aria-label', s.dictation === 'recording' ? 'Stop dictating' : 'Start dictating');
-  $('speakState').textContent =
-    s.dictation === 'recording' ? 'Listening. Click to finish'
-    : s.dictation === 'transcribing' ? 'Transcribing'
-    : ready ? 'Click and speak' : s.statusShort;
-  $('speakMeta').textContent = model.name;
-  $('floatToggle').checked = !!s.settings.floatingButton;
-  if (s.dictation !== 'recording') { shownLevel = 0; setLevel(0); }
-
-  // Words
-  $('wordsToday').textContent = s.stats.today.toLocaleString();
-  $('statTotal').textContent = s.stats.total.toLocaleString();
-  $('statCount').textContent = s.stats.count.toLocaleString();
-  const saved = s.stats.minutesSaved;
-  $('statSaved').textContent = saved >= 90 ? (saved / 60).toFixed(1) + ' hr' : Math.round(saved) + ' min';
-  const max = Math.max(1, ...s.stats.week.map((d) => d.words));
-  $('weekBars').replaceChildren(...s.stats.week.map((d, i) => {
-    const col = document.createElement('div');
-    col.className = 'bar' + (i === s.stats.week.length - 1 ? ' today' : '');
-    col.title = `${d.words.toLocaleString()} words`;
-    const bar = document.createElement('i');
-    bar.style.height = Math.max(6, Math.round((d.words / max) * 100)) + '%';
-    const label = document.createElement('span');
-    label.textContent = d.label;
-    col.append(bar, label);
-    return col;
-  }));
-
   // History
   $('historyEmpty').hidden = s.history.length > 0;
   $('clearHistory').hidden = s.history.length === 0;
@@ -308,33 +242,16 @@ document.querySelectorAll('#aiChoices .seg').forEach((b) => {
   b.onclick = () => api.dash.set({ ai: b.dataset.ai });
 });
 $('floatToggle').onchange = (e) => api.dash.set({ floatingButton: e.target.checked });
-$('micBtn').onclick = () => api.dash.toggle();
 $('sceneBtn').onclick = () => window.speakflowScenes.next();
 document.querySelectorAll('#bgChoice .seg').forEach((b) => {
   b.onclick = () => api.dash.set({ background: b.dataset.bg });
 });
 $('sceneName').textContent = window.speakflowScenes.name();
 window.addEventListener('scenechange', (e) => { $('sceneName').textContent = e.detail; });
-$('copyLast').onclick = () => copy(localTranscript || state.lastTranscript);
 $('accessBtn').onclick = () => api.dash.openAccessibility();
 $('loginToggle').onchange = (e) => api.dash.set({ launchAtLogin: e.target.checked });
 $('language').onchange = (e) => api.dash.set({ language: e.target.value });
-$('clearHistory').onclick = () => { localTranscript = ''; api.dash.clearHistory(); toast('History cleared'); };
-
-document.querySelectorAll('.rail .orb').forEach((orb) => {
-  orb.onclick = () => {
-    document.querySelectorAll('.rail .orb').forEach((o) => o.classList.toggle('active', o === orb));
-    const target = $(orb.dataset.target);
-    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    if (target.classList.contains('card')) {
-      target.classList.remove('flash');
-      void target.offsetWidth;
-      target.classList.add('flash');
-    }
-  };
-});
+$('clearHistory').onclick = () => { api.dash.clearHistory(); toast('History cleared'); };
 
 api.dash.onState((next) => { state = next; render(); });
-api.dash.onLevel((level) => setLevel(level));
-api.dash.onTranscript((text) => { localTranscript = text; if (state) render(); });
 api.dash.getState().then((s) => { state = s; render(); });
