@@ -79,11 +79,18 @@ Models come from the `onnx-community` Whisper repositories on Hugging Face and
 are cached after the first download. Transcription uses your GPU through WebGPU
 when available.
 
-## Roadmap
+## More in the dashboard
 
-- Floating on-screen speak button
-- Custom shortcut and hands-free toggle mode
-- Optional AI clean-up of transcripts through the Claude CLI or OpenAI GPT
+- **Your own shortcut.** In the Shortcut card choose Other, then press the
+  key you want to hold. Modifier keys and function keys work.
+- **Floating button.** Turn it on in the Try it here card to get a small
+  round button that stays on screen. Click it to start and stop dictating,
+  drag it to move it.
+- **AI clean-up (optional, off by default).** Removes filler words and fixes
+  punctuation before the text is typed. It runs through the Claude Code CLI
+  or the OpenAI Codex CLI if one is already installed and signed in on your
+  computer, so it uses your existing plan and needs no API key. When it is
+  on, the transcript text (never audio) is sent to that provider.
 
 ## License
 

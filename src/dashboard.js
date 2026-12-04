@@ -15,6 +15,8 @@ const HUES = [
   { id: 'rose-amber', name: 'Blossom', colors: 'Rose and amber', a: '251, 113, 133', b: '251, 191, 36' },
 ];
 let localTranscript = '';
+let recordingKey = false;  // waiting for the user to press a new shortcut key
+let keyError = false;
 
 const COPY_ICON =
   '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" />' +
@@ -75,7 +77,7 @@ function formatTime(at) {
 
 function render() {
   const s = state;
-  const hotkey = s.hotkeys.find((h) => h.id === s.settings.hotkey);
+  const hotkey = s.hotkey;
   const model = s.models.find((m) => m.id === s.settings.model);
   const ready = s.model.state === 'ready';
   const busy = s.dictation !== 'idle';
@@ -135,21 +137,63 @@ function render() {
   $('loginToggle').disabled = !s.packaged;
   $('loginPill').classList.toggle('disabled', !s.packaged);
 
-  // Shortcut
-  const [side, ...rest] = hotkey.label.toLowerCase().split(' ');
-  $('keySide').textContent = side;
-  $('keyName').textContent = rest.join(' ');
-  const hk = $('hotkeyChoices');
-  hk.replaceChildren(...s.hotkeys.map((h) => {
+  // Shortcut. Three one-click keys, plus "Other" to record any modifier or
+  // function key by pressing it.
+  const words = hotkey.label.split(' ');
+  const sided = words[0] === 'Left' || words[0] === 'Right';
+  $('keySide').textContent = recordingKey ? '' : sided ? words[0].toLowerCase() : '';
+  $('keyName').textContent = recordingKey ? 'press a key' : sided ? words.slice(1).join(' ').toLowerCase() : hotkey.label;
+  document.querySelector('.keycap').classList.toggle('recording', recordingKey);
+  $('keyNote').textContent = !recordingKey
+    ? 'Hold it, speak, let go. The text lands where your cursor is.'
+    : keyError
+      ? 'That key would also type. Use Option, Command, Control, Shift or a function key.'
+      : 'Press the key you want to hold. Esc cancels.';
+  const isPreset = s.hotkeys.some((h) => h.id === hotkey.id);
+  const choices = s.hotkeys.map((h) => {
     const b = document.createElement('button');
-    b.className = 'seg' + (h.id === hotkey.id ? ' on' : '');
+    const on = !recordingKey && h.id === hotkey.id;
+    b.className = 'seg' + (on ? ' on' : '');
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', h.id === hotkey.id);
+    b.setAttribute('aria-checked', on);
     b.textContent = h.label.split(' ').slice(1).join(' ');
     b.title = 'Hold ' + h.label;
-    b.onclick = () => api.dash.set({ hotkey: h.id });
+    b.onclick = () => { stopRecordingKey(); api.dash.set({ hotkey: h.id }); };
     return b;
-  }));
+  });
+  const other = document.createElement('button');
+  const otherOn = recordingKey || !isPreset;
+  other.className = 'seg' + (otherOn ? ' on' : '');
+  other.setAttribute('role', 'radio');
+  other.setAttribute('aria-checked', otherOn);
+  other.textContent = 'Other';
+  other.title = 'Choose a different key by pressing it';
+  other.onclick = () => (recordingKey ? stopRecordingKey() : startRecordingKey());
+  $('hotkeyChoices').replaceChildren(...choices, other);
+
+  // AI clean-up
+  const provider = s.ai.provider;
+  const tool = provider === 'gpt' ? { name: 'Codex', login: 'codex login' } : { name: 'Claude', login: 'claude auth login' };
+  document.querySelectorAll('#aiChoices .seg').forEach((b) => {
+    const on = b.dataset.ai === provider;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on);
+  });
+  $('aiMeta').textContent = provider === 'off' ? 'Off' : provider === 'gpt' ? 'GPT' : 'Claude';
+  const aiState = provider === 'off' ? 'off' : (s.ai.status && s.ai.status.state) || 'checking';
+  $('aiStatus').className = 'ai-status ' + (aiState === 'ready' ? 'ready' : aiState === 'off' || aiState === 'checking' ? '' : 'warn');
+  $('aiStatusText').textContent = {
+    off: 'Off. Text is typed exactly as you said it.',
+    checking: `Looking for the ${tool.name} command-line tool`,
+    missing: `${tool.name} command-line tool is not installed. Text is typed as you said it.`,
+    'signed-out': `${tool.name} is installed but not signed in. Run "${tool.login}" in Terminal.`,
+    ready: s.ai.failed
+      ? `${tool.name} is installed and signed in. The last clean-up failed, so the original text was used.`
+      : `${tool.name} is installed and signed in.`,
+  }[aiState];
+  $('aiFine').textContent = provider === 'off'
+    ? 'Uses the Claude or Codex command-line tool already on this computer and your existing plan. No API key.'
+    : `Your transcript text is sent to ${provider === 'gpt' ? 'OpenAI' : 'Anthropic'} through that tool. Audio never leaves this computer.`;
 
   // Model
   $('modelChoices').replaceChildren(...s.models.map((m) => {
@@ -189,6 +233,7 @@ function render() {
     : s.dictation === 'transcribing' ? 'Transcribing'
     : ready ? 'Click and speak' : s.statusShort;
   $('speakMeta').textContent = model.name;
+  $('floatToggle').checked = !!s.settings.floatingButton;
   if (s.dictation !== 'recording') { shownLevel = 0; setLevel(0); }
 
   // Words
@@ -232,6 +277,37 @@ function render() {
 
 // ----------------------------------------------------------------- events
 
+// Recording a new shortcut key: the next key pressed in this window is sent
+// to the main process, which accepts modifier and function keys only.
+function startRecordingKey() {
+  recordingKey = true;
+  keyError = false;
+  api.dash.capture(true);
+  render();
+}
+function stopRecordingKey() {
+  if (!recordingKey) return;
+  recordingKey = false;
+  keyError = false;
+  api.dash.capture(false);
+  render();
+}
+window.addEventListener('keydown', async (e) => {
+  if (!recordingKey || e.repeat) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.code === 'Escape') return stopRecordingKey();
+  const accepted = await api.dash.setKey(e.code);
+  if (accepted) { recordingKey = false; keyError = false; }
+  else keyError = true;
+  render();
+}, true);
+window.addEventListener('blur', stopRecordingKey);
+
+document.querySelectorAll('#aiChoices .seg').forEach((b) => {
+  b.onclick = () => api.dash.set({ ai: b.dataset.ai });
+});
+$('floatToggle').onchange = (e) => api.dash.set({ floatingButton: e.target.checked });
 $('micBtn').onclick = () => api.dash.toggle();
 $('sceneBtn').onclick = () => window.speakflowScenes.next();
 document.querySelectorAll('#bgChoice .seg').forEach((b) => {

@@ -11,6 +11,10 @@ contextBridge.exposeInMainWorld('speakflow', {
 
   // Overlay page
   onOverlay: (handler) => ipcRenderer.on('overlay:update', (_e, state) => handler(state)),
+  overlayClick: () => ipcRenderer.send('overlay:click'),
+  overlayDragStart: () => ipcRenderer.send('overlay:drag-start'),
+  overlayDrag: (dx, dy) => ipcRenderer.send('overlay:drag', dx, dy),
+  overlayDragEnd: () => ipcRenderer.send('overlay:drag-end'),
 
   // Dashboard page
   dash: {
@@ -19,6 +23,9 @@ contextBridge.exposeInMainWorld('speakflow', {
     onLevel: (handler) => ipcRenderer.on('dash:level', (_e, level) => handler(level)),
     onTranscript: (handler) => ipcRenderer.on('dash:transcript', (_e, text) => handler(text)),
     set: (patch) => ipcRenderer.send('dash:set', patch),
+    setKey: (code) => ipcRenderer.invoke('dash:set-key', code),
+    capture: (on) => ipcRenderer.send('dash:capture', on),
+    checkAi: () => ipcRenderer.send('dash:check-ai'),
     toggle: () => ipcRenderer.send('dash:toggle'),
     backgrounds: () => ipcRenderer.invoke('dash:backgrounds'),
     copy: (text) => ipcRenderer.send('dash:copy', text),

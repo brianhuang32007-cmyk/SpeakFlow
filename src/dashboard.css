@@ -268,7 +268,15 @@ main {
 .seg.on { background: #fff; color: #0b1a2a; box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.5); }
 .seg:disabled { cursor: default; }
 [aria-disabled="true"] .seg { opacity: 0.5; }
-#cardAI .note { margin: 14px 0 14px; }
+#cardAI .note { margin: 14px 0 12px; }
+.ai-status { display: flex; align-items: flex-start; gap: 8px; margin-top: 11px; font-size: 12.5px; line-height: 1.4; color: var(--text); }
+.ai-status .dot { flex: 0 0 auto; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--text-3); }
+.ai-status.ready .dot { background: #6fe3a1; box-shadow: 0 0 8px #6fe3a1; }
+.ai-status.warn .dot { background: #ffd166; }
+#cardAI .fine { margin-top: 8px; }
+.keycap.recording { box-shadow: var(--edge), 0 0 0 2px #fff; }
+.keycap.recording b { font-size: 12.5px; }
+.float-pill { align-self: stretch; justify-content: space-between; margin-top: 12px; }
 #cardAI .segmented { margin-top: 0; }
 
 /* Speech model */
@@ -326,7 +334,7 @@ main {
 .mic.live { background: #fff; color: #e2531f; }
 .mic:disabled { opacity: 0.5; cursor: default; }
 .speak-state { margin-top: 52px; margin-bottom: 8px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; text-align: center; }
-#cardSpeak .fine { margin-top: auto; padding-top: 18px; max-width: 220px; }
+#cardSpeak .fine { margin-top: auto; padding-top: 14px; max-width: 220px; }
 
 /* Words */
 .words-body { display: flex; align-items: flex-end; gap: 26px; flex: 1; margin-top: 4px; min-height: 0; }
