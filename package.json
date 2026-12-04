@@ -1,7 +1,7 @@
 {
   "name": "speakflow",
   "productName": "SpeakFlow",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Free, open source voice dictation. Hold a key, speak, and the text is typed wherever your cursor is. Runs Whisper locally, no subscription.",
   "main": "src/main.js",
   "license": "MIT",
