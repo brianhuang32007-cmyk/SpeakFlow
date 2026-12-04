@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>SpeakFlow</title>
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+        font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      }
+      body { display: flex; align-items: center; justify-content: center; }
+      #pill {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 34px;
+        padding: 0 15px;
+        border-radius: 17px;
+        background: rgba(18, 18, 20, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #f2f2f3;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        opacity: 0;
+        transform: translateY(6px) scale(0.96);
+        transition: opacity 120ms ease, transform 120ms ease;
+      }
+      #pill.show { opacity: 1; transform: none; }
+      #bars { display: flex; align-items: center; gap: 3px; height: 20px; }
+      #bars i {
+        display: block;
+        width: 3px;
+        height: 4px;
+        border-radius: 2px;
+        background: #ff5a4f;
+        transition: height 70ms linear;
+      }
+      #pill:not(.recording) #bars { display: none; }
+      #spinner {
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.22);
+        border-top-color: #fff;
+        animation: spin 700ms linear infinite;
+      }
+      #pill:not(.busy) #spinner { display: none; }
+      #pill.error { border-color: rgba(255, 110, 100, 0.6); }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div id="pill">
+      <div id="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="spinner"></div>
+      <span id="label"></span>
+    </div>
+    <script>
+      const pill = document.getElementById('pill');
+      const label = document.getElementById('label');
+      const bars = [...document.querySelectorAll('#bars i')];
+      const shape = [0.45, 0.7, 0.9, 1, 0.9, 0.7, 0.45];
+      const history = new Array(bars.length).fill(0);
+
+      window.speakflow.onOverlay((s) => {
+        if (s.level !== undefined) {
+          history.push(s.level);
+          history.shift();
+          bars.forEach((bar, i) => {
+            const v = Math.max(history[i], s.level * shape[i]);
+            bar.style.height = 4 + Math.round(v * shape[i] * 16) + 'px';
+          });
+          return;
+        }
+        pill.className = s.mode ? 'show ' + s.mode : '';
+        if (s.text !== undefined) label.textContent = s.text;
+        if (s.mode !== 'recording') {
+          history.fill(0);
+          bars.forEach((bar) => (bar.style.height = '4px'));
+        }
+      });
+    </script>
+  </body>
+</html>

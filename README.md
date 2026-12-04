@@ -1,2 +1,74 @@
 # SpeakFlow
-Open Sourced Version of Whisper Flow
+
+Free, open source voice dictation for your desktop. Hold a key, speak, let go,
+and your words are typed into whatever app you are using.
+
+- No subscription, no account, no API key
+- Speech recognition (OpenAI's Whisper model) runs on your own computer
+- Your audio never leaves your machine
+- Works in any app that accepts paste
+- macOS, Windows, and Linux (built with Electron)
+
+## How to use it
+
+1. Start SpeakFlow. A microphone icon appears in the menu bar (macOS) or the
+   system tray (Windows, Linux).
+2. The first launch downloads the speech model (about 200 MB, one time).
+3. Click into any text field, hold **Right Option** (Right Alt on Windows and
+   Linux), speak, and release. The text appears where your cursor is.
+
+Click the tray icon to change the hold-to-talk key, pick a bigger or
+multilingual model, set the language, or copy the last transcript.
+
+## Run from source
+
+You need [Node.js](https://nodejs.org) 20 or newer.
+
+```
+git clone https://github.com/brianhuang32007-cmyk/SpeakFlow.git
+cd SpeakFlow
+npm install
+npm start
+```
+
+To build a standalone app:
+
+```
+npm run pack    # app only, in dist/
+npm run dist    # installer (dmg, exe, or AppImage)
+```
+
+### macOS permissions
+
+SpeakFlow asks for two permissions the first time it runs:
+
+- **Microphone**, to hear you.
+- **Accessibility** (System Settings > Privacy & Security > Accessibility), to
+  notice the hold-to-talk key and paste the text for you.
+
+Builds you make yourself are not signed with an Apple developer certificate.
+If you rebuild the app, remove SpeakFlow from the Accessibility list and add it
+again.
+
+## Models
+
+| Model | Languages | Download | Notes |
+| --- | --- | --- | --- |
+| Base | English | about 200 MB | Default. Fastest. |
+| Small | English | about 600 MB | More accurate. |
+| Large v3 Turbo | 99 languages | about 850 MB | Most accurate. |
+
+Models come from the `onnx-community` Whisper repositories on Hugging Face and
+are cached after the first download. Transcription uses your GPU through WebGPU
+when available.
+
+## Roadmap
+
+- Settings dashboard window
+- Floating on-screen speak button
+- Custom shortcut and hands-free toggle mode
+- Optional AI clean-up of transcripts through the Claude CLI or OpenAI GPT
+
+## License
+
+MIT. See [LICENSE](LICENSE).

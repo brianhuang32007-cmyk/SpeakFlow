@@ -1,0 +1,70 @@
+{
+  "name": "speakflow",
+  "productName": "SpeakFlow",
+  "version": "0.1.0",
+  "description": "Free, open source voice dictation. Hold a key, speak, and the text is typed wherever your cursor is. Runs Whisper locally, no subscription.",
+  "main": "src/main.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/brianhuang32007-cmyk/SpeakFlow.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "icons": "node scripts/make-icons.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.speakflow.app",
+    "productName": "SpeakFlow",
+    "npmRebuild": false,
+    "files": [
+      "src/**",
+      "assets/**",
+      "node_modules/**",
+      "!node_modules/onnxruntime-node/**",
+      "!node_modules/sharp/**",
+      "!node_modules/@img/**",
+      "!node_modules/onnxruntime-web/dist/*.map",
+      "!node_modules/@huggingface/transformers/src/**",
+      "!node_modules/@huggingface/transformers/types/**"
+    ],
+    "asarUnpack": [
+      "node_modules/uiohook-napi/**"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg"
+      ],
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSMicrophoneUsageDescription": "SpeakFlow listens while you hold the dictation key so it can turn your speech into text. Audio never leaves your computer."
+      },
+      "identity": "-"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility"
+    }
+  },
+  "author": "SpeakFlow contributors"
+}
