@@ -88,9 +88,10 @@ when available.
   round button that stays on screen. Click it to start and stop dictating,
   drag it to move it.
 - **Connect AI (optional).** Link SpeakFlow to the AI you already use, for
-  AI features in the app. Pick Claude or GPT and click Connect. It goes
-  through the Claude Code CLI or the OpenAI Codex CLI installed and signed in
-  on your computer, so it uses your existing plan and needs no API key.
+  AI features in the app. Pick Claude or GPT and click Connect. Claude goes
+  through the Claude Code CLI installed and signed in on your computer. GPT
+  uses Sign in with ChatGPT in your browser and runs on your ChatGPT plan.
+  Neither needs an API key.
 
 ## License
 

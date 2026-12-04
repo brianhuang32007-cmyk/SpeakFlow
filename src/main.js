@@ -9,6 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
+const chatgpt = require('./chatgpt');
 
 const isMac = process.platform === 'darwin';
 const ROOT = app.getAppPath();
@@ -463,6 +464,7 @@ function dashboardState() {
     ai: {
       connected: settings.ai,
       status: Object.fromEntries(Object.entries(aiStatus).map(([id, st]) => [id, { state: st.state, loginOpened: !!st.loginOpened }])),
+      account: chatgpt.email(),
     },
     languages: LANGUAGES,
     model: modelStatus,
@@ -484,7 +486,10 @@ function applySettings(patch) {
   if (hotkeyInfo(patch.hotkey)) clean.hotkey = hotkeyInfo(patch.hotkey).id;
   if (patch.mode === 'hold' || patch.mode === 'toggle') clean.mode = patch.mode;
   // Connecting goes through connectAi, which checks first. Here only disconnect.
-  if (patch.ai === 'off') clean.ai = 'off';
+  if (patch.ai === 'off') {
+    if (settings.ai === 'gpt') { chatgpt.signOut(); aiStatus.gpt = { state: 'idle' }; }
+    clean.ai = 'off';
+  }
   const floatChanged = typeof patch.floatingButton === 'boolean' && patch.floatingButton !== settings.floatingButton;
   if (floatChanged) clean.floatingButton = patch.floatingButton;
   if (LANGUAGES.some(([code]) => code === patch.language)) clean.language = patch.language;
@@ -506,16 +511,18 @@ function applySettings(patch) {
 // ------------------------------------------------------------- Connect AI
 
 // Links SpeakFlow to the AI the person already uses, for the app's AI
-// features. It goes through a command-line tool installed and signed in on
-// this computer, so it uses their existing plan and needs no API key.
+// features, on their existing plan and with no API key.
+//   Claude: through the Claude Code command-line tool installed here.
+//   GPT: directly, with "Sign in with ChatGPT" (see chatgpt.js).
 // settings.ai holds the connected one: off, claude or gpt.
 const AI = {
   off: null,
   claude: { name: 'Claude', bin: 'claude', login: ['auth', 'login'] },
-  gpt: { name: 'GPT', bin: 'codex', login: ['login'] },
+  gpt: { name: 'GPT', direct: true },
 };
 
-// Per tool. state: checking | missing | signed-out | failed | ready
+// Per AI. state: checking | missing | signed-out | failed | ready, and for
+// the ChatGPT sign-in also waiting | denied | no-plan | port-busy | timeout
 const aiStatus = {};
 let aiPath = null;
 
@@ -568,6 +575,11 @@ function runCli(file, args, { input = '', timeout = 15000 } = {}) {
 async function checkAi(id = settings.ai) {
   const tool = AI[id];
   if (!tool) return refreshTray();
+  if (tool.direct) {
+    aiStatus[id] = { state: chatgpt.hasTokens() ? 'ready' : 'signed-out' };
+    refreshTray();
+    return aiStatus[id].state;
+  }
   if (!aiStatus[id] || aiStatus[id].state !== 'ready') aiStatus[id] = { state: 'checking' };
   refreshTray();
   const file = await findCli(tool.bin);
@@ -589,25 +601,15 @@ async function checkAi(id = settings.ai) {
 // Sends one request to the connected AI and returns its reply as text, or ''
 // if anything went wrong. This is the single entry point AI features use.
 async function askAi(instructions, input, id = settings.ai) {
+  if (!AI[id]) return '';
+  if (AI[id].direct) return chatgpt.ask(instructions, input);
   const status = aiStatus[id];
-  if (!AI[id] || !status || !status.file) return '';
-  let out = '';
-  if (id === 'claude') {
-    const result = await runCli(status.file, [
-      '-p', '--model', 'haiku', '--no-session-persistence', '--strict-mcp-config',
-      '--tools', '', '--system-prompt', instructions,
-    ], { input, timeout: 30000 });
-    if (result.ok) out = result.stdout;
-  } else {
-    const file = path.join(os.tmpdir(), `speakflow-${process.pid}-${Date.now()}.txt`);
-    const result = await runCli(status.file, [
-      'exec', '--skip-git-repo-check', '--sandbox', 'read-only', '--output-last-message', file,
-      instructions + '\n\n' + input,
-    ], { timeout: 60000 });
-    try { if (result.ok) out = fs.readFileSync(file, 'utf8'); } catch {}
-    fs.rm(file, { force: true }, () => {});
-  }
-  return out.trim();
+  if (!status || !status.file) return '';
+  const result = await runCli(status.file, [
+    '-p', '--model', 'haiku', '--no-session-persistence', '--strict-mcp-config',
+    '--tools', '', '--system-prompt', instructions,
+  ], { input, timeout: 30000 });
+  return result.ok ? result.stdout.trim() : '';
 }
 
 // Opens the tool's own sign-in in Terminal (macOS). The person finishes there
@@ -626,8 +628,19 @@ function openAiLogin(id) {
 // tiny request to prove the model answers before saving the connection.
 async function connectAi(id) {
   if (!AI[id]) return;
-  const state = await checkAi(id);
-  if (state === 'signed-out') {
+  let state = await checkAi(id);
+  if (state === 'signed-out' && AI[id].direct) {
+    // Sign in with ChatGPT in the browser, then carry on below.
+    aiStatus[id] = { state: 'waiting' };
+    refreshTray();
+    const result = await chatgpt.connect();
+    if (!result.ok) {
+      aiStatus[id] = { state: result.reason };
+      return refreshTray();
+    }
+    if (dashboard && !dashboard.isDestroyed()) { dashboard.show(); dashboard.focus(); }
+    state = 'ready';
+  } else if (state === 'signed-out') {
     aiStatus[id].loginOpened = openAiLogin(id);
     return refreshTray();
   }
@@ -1054,6 +1067,10 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
       else if (sceneArgGiven()) settings.background = 'video';
       openDashboard();
       dashboard.webContents.once('did-finish-load', () => {
+        // --ai gpt: show the GPT side of the Connect AI card in the picture.
+        if (process.argv.includes('--ai') && process.argv[process.argv.indexOf('--ai') + 1] === 'gpt') {
+          setTimeout(() => dashboard.webContents.executeJavaScript("document.querySelector('#aiChoices [data-ai=gpt]').click()"), 1200);
+        }
         // --press CODE or CODE+CODE: click Set and press those keys, to picture the Save step.
         const press = process.argv.indexOf('--press');
         if (press !== -1) {

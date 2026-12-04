@@ -153,34 +153,50 @@ function render() {
     b.setAttribute('aria-checked', on);
   });
 
-  // Connect AI. Pick Claude or GPT, then one button connects it.
+  // Connect AI. Pick Claude or GPT, then one button connects it. Claude goes
+  // through the Claude Code tool on this computer; GPT signs in with ChatGPT.
   const connected = s.ai.connected !== 'off' ? s.ai.connected : null;
   if (!aiPick) aiPick = connected || 'claude';
   const pick = aiPick;
-  const tool = pick === 'gpt'
-    ? { name: 'GPT', cli: 'Codex command-line tool', login: 'codex login' }
-    : { name: 'Claude', cli: 'Claude Code command-line tool', login: 'claude auth login' };
-  const st = (s.ai.status[pick] && s.ai.status[pick].state) || 'idle';
+  const info = s.ai.status[pick] || {};
+  const st = info.state || 'idle';
   const isConnected = connected === pick && (st === 'ready' || st === 'idle' || st === 'checking');
   const working = st === 'checking' && !isConnected;
+  const waiting = st === 'waiting';
+  const messages = pick === 'gpt' ? {
+    connected: `Connected to ChatGPT${s.ai.account ? ' as ' + s.ai.account : ''}, on your own plan. No API key.`,
+    idle: 'Sign in with your ChatGPT account in your browser. Uses your ChatGPT plan. No API key.',
+    checking: 'Connecting to ChatGPT',
+    waiting: 'Finish signing in to ChatGPT in the browser window that opened.',
+    denied: 'Sign-in was cancelled. Click Connect to try again.',
+    'no-plan': 'You signed in, but did not allow SpeakFlow to use your ChatGPT plan. Click Connect and allow it.',
+    'port-busy': 'Another app is using the sign-in port. Quit other AI tools, then click Connect.',
+    timeout: 'Sign-in timed out. Click Connect to try again.',
+    'signed-out': connected === 'gpt'
+      ? 'Your ChatGPT sign-in has ended. Click Connect to sign in again.'
+      : 'Sign in with your ChatGPT account in your browser. Uses your ChatGPT plan. No API key.',
+    failed: 'ChatGPT did not answer. Check your internet connection and click Connect again.',
+  } : {
+    connected: 'Connected to Claude through your own account. No API key.',
+    idle: 'Uses the Claude Code command-line tool on this computer and your existing plan. No API key.',
+    checking: 'Connecting to Claude',
+    missing: 'The Claude Code command-line tool is not installed on this computer. Install it, then click Connect.',
+    'signed-out': info.loginOpened
+      ? 'Finish signing in to Claude in the Terminal window that opened, then click Connect again.'
+      : 'Sign in first: run "claude auth login" in a terminal, then click Connect.',
+    failed: 'Claude did not answer. Check your internet connection and click Connect again.',
+  };
   document.querySelectorAll('#aiChoices .seg').forEach((b) => {
     const on = b.dataset.ai === pick;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', on);
   });
-  $('aiMeta').textContent = connected ? `Connected to ${connected === 'gpt' ? 'GPT' : 'Claude'}` : 'Not connected';
-  $('aiStatus').className = 'ai-status ' + (isConnected ? 'ready' : st === 'idle' || working ? '' : 'warn');
-  $('aiStatusText').textContent = isConnected
-    ? `Connected to ${tool.name} through your own account. No API key.`
-    : working ? `Connecting to ${tool.name}`
-    : st === 'missing' ? `The ${tool.cli} is not installed on this computer. Install it, then click Connect.`
-    : st === 'signed-out' ? (s.ai.status[pick].loginOpened
-      ? `Finish signing in to ${tool.name} in the Terminal window that opened, then click Connect again.`
-      : `Sign in first: run "${tool.login}" in a terminal, then click Connect.`)
-    : st === 'failed' ? `${tool.name} did not answer. Check your internet connection and click Connect again.`
-    : `Uses the ${tool.cli} on this computer and your existing plan. No API key.`;
+  $('aiMeta').textContent = connected ? `Connected to ${connected === 'gpt' ? 'ChatGPT' : 'Claude'}` : 'Not connected';
+  const plain = isConnected || working || waiting || st === 'idle' || (st === 'signed-out' && pick === 'gpt' && connected !== 'gpt');
+  $('aiStatus').className = 'ai-status ' + (isConnected ? 'ready' : plain ? '' : 'warn');
+  $('aiStatusText').textContent = isConnected ? messages.connected : messages[st] || messages.idle;
   const button = $('aiConnect');
-  button.textContent = isConnected ? 'Disconnect' : working ? 'Connecting' : 'Connect';
+  button.textContent = isConnected ? 'Disconnect' : working ? 'Connecting' : waiting ? 'Open again' : 'Connect';
   button.disabled = working;
   button.classList.toggle('connected', isConnected);
   // Model
