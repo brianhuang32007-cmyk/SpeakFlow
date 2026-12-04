@@ -333,32 +333,48 @@ function createOverlay() {
     skipTaskbar: true,
     hasShadow: false,
     alwaysOnTop: true,
+    fullscreenable: false,
+    // A panel floats above other apps, including full-screen ones, without
+    // taking keyboard focus from the app you are typing in.
+    ...(isMac ? { type: 'panel' } : {}),
     webPreferences: webPreferences(),
   });
-  overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setIgnoreMouseEvents(true);
-  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  keepOverlayOnTop();
   overlay.loadURL('app://speakflow/src/overlay.html');
   overlay.webContents.once('did-finish-load', applyOverlayMode);
 }
 
 // The overlay window has two jobs. Normally it is the "Listening" pill that
 // appears at the bottom of the screen while you dictate. With the floating
-// button turned on, the same window becomes a small round button that stays
-// on screen: click it to start and stop, drag it to move it.
-const FAB = 64;      // size of the floating button window
-const FAB_GAP = 10;  // distance it keeps from the screen edge
+// button turned on, the same pill stays on screen above every app: click it
+// to start and stop, drag it anywhere.
+const FLOAT_W = 158;  // window size of the floating pill
+const FLOAT_H = 44;
+
+// Stay above every app, on every desktop, and over full-screen apps. macOS
+// can drop this when the Dock icon appears or disappears, so it is reapplied.
+function keepOverlayOnTop() {
+  if (!overlay || overlay.isDestroyed()) return;
+  overlay.setAlwaysOnTop(true, 'screen-saver', 1);
+  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+}
+
+// Keeps the pill fully on whichever screen it is nearest to.
+function onScreen(pos) {
+  const area = screen.getDisplayNearestPoint({ x: pos.x + FLOAT_W / 2, y: pos.y + FLOAT_H / 2 }).bounds;
+  return {
+    x: Math.round(Math.max(area.x, Math.min(pos.x, area.x + area.width - FLOAT_W))),
+    y: Math.round(Math.max(area.y, Math.min(pos.y, area.y + area.height - FLOAT_H))),
+  };
+}
 
 function floatingPosition() {
   const saved = settings.floatingPos;
-  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-    const area = screen.getDisplayNearestPoint(saved).workArea;
-    const inside = saved.x >= area.x && saved.x + FAB <= area.x + area.width
-      && saved.y >= area.y && saved.y + FAB <= area.y + area.height;
-    if (inside) return saved;
-  }
+  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return onScreen(saved);
+  // First time: bottom center, where the listening pill normally appears.
   const area = screen.getPrimaryDisplay().workArea;
-  return { x: area.x + area.width - FAB - FAB_GAP, y: Math.round(area.y + area.height * 0.5 - FAB / 2) };
+  return { x: Math.round(area.x + (area.width - FLOAT_W) / 2), y: area.y + area.height - FLOAT_H - 24 };
 }
 
 function setOverlayBounds(bounds) {
@@ -371,9 +387,10 @@ function applyOverlayMode() {
   if (!overlay || overlay.isDestroyed()) return;
   clearTimeout(hideTimer);
   if (settings.floatingButton) {
-    setOverlayBounds({ ...floatingPosition(), width: FAB, height: FAB });
+    setOverlayBounds({ ...floatingPosition(), width: FLOAT_W, height: FLOAT_H });
     overlay.setIgnoreMouseEvents(false);
     overlay.showInactive();
+    keepOverlayOnTop();
   } else {
     overlay.hide();
     overlay.setIgnoreMouseEvents(true);
@@ -384,13 +401,11 @@ function applyOverlayMode() {
 
 let dragOrigin = null;
 
-function dockFloatingButton() {
-  // Snap to the nearer side of the screen and remember the spot.
-  const bounds = overlay.getBounds();
-  const area = screen.getDisplayNearestPoint({ x: bounds.x + FAB / 2, y: bounds.y + FAB / 2 }).workArea;
-  const left = bounds.x + FAB / 2 < area.x + area.width / 2;
-  const x = left ? area.x + FAB_GAP : area.x + area.width - FAB - FAB_GAP;
-  const y = Math.max(area.y + FAB_GAP, Math.min(bounds.y, area.y + area.height - FAB - FAB_GAP));
+function placeFloatingButton() {
+  // It can sit anywhere, on any screen. Only keep it from ending up off the
+  // edge, then remember the spot.
+  const [x0, y0] = overlay.getPosition();
+  const { x, y } = onScreen({ x: x0, y: y0 });
   overlay.setPosition(x, y);
   saveSettings({ floatingPos: { x, y } });
 }
@@ -451,12 +466,13 @@ function openDashboard() {
   const sceneArg = process.argv.indexOf('--scene');
   dashboard.loadURL('app://speakflow/src/dashboard.html' + (sceneArg !== -1 ? '?scene=' + Number(process.argv[sceneArg + 1]) : ''));
   if (!SHOT) dashboard.once('ready-to-show', () => dashboard.show());
-  if (isMac && app.dock && !SHOT) app.dock.show();
+  if (isMac && app.dock && !SHOT) app.dock.show().then(keepOverlayOnTop);
   dashboard.on('focus', checkConnectedAi);
   dashboard.on('closed', () => {
     capturingKey = false;
     dashboard = null;
     if (isMac && app.dock) app.dock.hide();
+    keepOverlayOnTop();
   });
 }
 
@@ -1071,7 +1087,7 @@ ipcMain.on('overlay:drag', (_e, dx, dy) => {
 ipcMain.on('overlay:drag-end', () => {
   if (!dragOrigin || !overlay) return;
   dragOrigin = null;
-  dockFloatingButton();
+  placeFloatingButton();
 });
 
 ipcMain.handle('dash:backgrounds', () => userBackgrounds());
@@ -1139,7 +1155,8 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
         settings.floatingButton = true;
         createOverlay();
         overlay.webContents.once('did-finish-load', () => {
-          overlay.webContents.send('overlay:update', { floating: true, mode: process.argv[process.argv.indexOf('--fab') + 1] || '' });
+          const fabMode = process.argv[process.argv.indexOf('--fab') + 1] || '';
+          overlay.webContents.send('overlay:update', { floating: true, mode: fabMode, text: { recording: 'Listening', busy: 'Transcribing' }[fabMode] || '' });
           overlay.webContents.send('overlay:update', { level: 0.7 });
           setTimeout(async () => {
             fs.writeFileSync(process.argv[shotIndex + 1], (await overlay.webContents.capturePage()).toPNG());

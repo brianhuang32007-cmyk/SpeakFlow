@@ -85,8 +85,8 @@ when available.
   function key. Choose **Hold** to speak while the keys are down, or
   **Toggle** to press once to start and again to finish.
 - **Floating button.** Turn it on in the Options card to get a small
-  round button that stays on screen. Click it to start and stop dictating,
-  drag it to move it.
+  pill that stays on screen above your other apps. Click it to start and stop
+  dictating, and drag it anywhere.
 - **Connect AI (optional).** Link SpeakFlow to the AI you already use, for
   AI features in the app. Click Connect next to Claude or GPT, or
   both, then choose which one to use. Claude goes

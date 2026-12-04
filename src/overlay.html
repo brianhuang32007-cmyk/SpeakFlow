@@ -13,6 +13,9 @@
         font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       }
       body { display: flex; align-items: center; justify-content: center; }
+      /* One pill, two uses. Normally it appears at the bottom of the screen
+         only while you dictate. As the floating button it is always there, in
+         the same design, and can be clicked and dragged. */
       #pill {
         display: flex;
         align-items: center;
@@ -50,52 +53,60 @@
       }
       #pill:not(.busy) #spinner { display: none; }
       #pill.error { border-color: rgba(255, 110, 100, 0.6); }
+      #mic { display: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
       @keyframes spin { to { transform: rotate(360deg); } }
 
-      /* Floating button mode: the window is just this round button. */
-      body.floating #pill { display: none; }
-      body:not(.floating) #fab { display: none; }
-      #fab {
-        position: relative;
-        display: grid; place-items: center;
-        width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%;
-        color: #fff; cursor: pointer;
-        background: linear-gradient(150deg, rgba(70, 84, 104, 0.96), rgba(18, 24, 34, 0.96));
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-        transition: background 160ms ease, color 160ms ease, transform 120ms ease;
+      /* Floating button: the same pill at a fixed size, always visible. */
+      body.floating #pill {
+        box-sizing: border-box;
+        width: 150px;
+        justify-content: center;
+        padding: 0 12px;
+        opacity: 1;
+        transform: none;
+        cursor: pointer;
       }
-      #fab:active { transform: scale(0.94); }
-      #fab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-      #fab .ring { position: absolute; inset: -4px; border-radius: 50%; border: 2px solid transparent; pointer-events: none; }
-      #fab.recording { background: #fff; color: #e2531f; }
-      #fab.recording .ring { border-color: #ff8a5c; transform: scale(var(--level, 1)); transition: transform 70ms linear; }
-      #fab.busy .ring { border-color: rgba(255, 255, 255, 0.25); border-top-color: #fff; animation: spin 700ms linear infinite; }
-      #fab.error .ring { border-color: #ff6e64; }
+      body.floating #pill.idle #mic { display: block; }
+      body.floating #label { overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+      body.floating #pill:active { transform: scale(0.97); }
     </style>
   </head>
   <body>
     <div id="pill">
+      <svg id="mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></svg>
       <div id="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div id="spinner"></div>
       <span id="label"></span>
     </div>
-    <button id="fab" aria-label="Dictate">
-      <span class="ring"></span>
-      <svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></svg>
-    </button>
     <script>
       const pill = document.getElementById('pill');
-      const fab = document.getElementById('fab');
+      const label = document.getElementById('label');
+      const bars = [...document.querySelectorAll('#bars i')];
+      const shape = [0.45, 0.7, 0.9, 1, 0.9, 0.7, 0.45];
+      const history = new Array(bars.length).fill(0);
+      let floating = false;
+      let mode = '';
+      let text = '';
 
-      // A short press is a click (start or stop dictating); moving more than a
-      // few pixels turns it into a drag that moves the button.
+      function draw() {
+        document.body.classList.toggle('floating', floating);
+        // As the floating button, an idle pill invites a click.
+        const shownMode = mode || (floating ? 'idle' : '');
+        pill.className = shownMode ? 'show ' + shownMode : '';
+        label.textContent = mode ? text : floating ? 'Speak' : text;
+        pill.title = floating ? 'Click to dictate, drag to move' : '';
+      }
+
+      // Floating button only: a short press is a click (start or stop
+      // dictating); moving more than a few pixels drags the pill anywhere.
       let pressed = null, dragging = false;
-      fab.addEventListener('pointerdown', (e) => {
+      pill.addEventListener('pointerdown', (e) => {
+        if (!floating) return;
         pressed = { x: e.screenX, y: e.screenY };
         dragging = false;
-        fab.setPointerCapture(e.pointerId);
+        pill.setPointerCapture(e.pointerId);
       });
-      fab.addEventListener('pointermove', (e) => {
+      pill.addEventListener('pointermove', (e) => {
         if (!pressed) return;
         const dx = e.screenX - pressed.x, dy = e.screenY - pressed.y;
         if (!dragging && Math.hypot(dx, dy) > 4) {
@@ -104,24 +115,18 @@
         }
         if (dragging) window.speakflow.overlayDrag(dx, dy);
       });
-      const release = () => {
+      const release = (click) => {
         if (!pressed) return;
         if (dragging) window.speakflow.overlayDragEnd();
-        else window.speakflow.overlayClick();
+        else if (click) window.speakflow.overlayClick();
         pressed = null;
         dragging = false;
       };
-      fab.addEventListener('pointerup', release);
-      fab.addEventListener('pointercancel', () => { if (dragging) window.speakflow.overlayDragEnd(); pressed = null; dragging = false; });
-      const label = document.getElementById('label');
-      const bars = [...document.querySelectorAll('#bars i')];
-      const shape = [0.45, 0.7, 0.9, 1, 0.9, 0.7, 0.45];
-      const history = new Array(bars.length).fill(0);
+      pill.addEventListener('pointerup', () => release(true));
+      pill.addEventListener('pointercancel', () => release(false));
 
       window.speakflow.onOverlay((s) => {
-        if (s.floating !== undefined) document.body.classList.toggle('floating', s.floating);
         if (s.level !== undefined) {
-          fab.style.setProperty('--level', (1 + s.level * 0.06).toFixed(3));
           history.push(s.level);
           history.shift();
           bars.forEach((bar, i) => {
@@ -130,11 +135,11 @@
           });
           return;
         }
-        pill.className = s.mode ? 'show ' + s.mode : '';
-        fab.className = s.mode || '';
-        fab.title = s.text || 'Click to dictate, drag to move';
-        if (s.text !== undefined) label.textContent = s.text;
-        if (s.mode !== 'recording') {
+        if (s.floating !== undefined) floating = s.floating;
+        if (s.mode !== undefined) mode = s.mode;
+        if (s.text !== undefined) text = s.text;
+        draw();
+        if (mode !== 'recording') {
           history.fill(0);
           bars.forEach((bar) => (bar.style.height = '4px'));
         }
