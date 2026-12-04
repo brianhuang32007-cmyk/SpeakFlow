@@ -14,7 +14,8 @@
     "selftest": "electron . --selftest",
     "icons": "node scripts/make-icons.js",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "build:pill": "mkdir -p assets/bin && swiftc -O -target arm64-apple-macos12 scripts/macos-pill.swift -o assets/bin/macos-pill-arm64 && swiftc -O -target x86_64-apple-macos12 scripts/macos-pill.swift -o assets/bin/macos-pill-x64 && lipo -create assets/bin/macos-pill-arm64 assets/bin/macos-pill-x64 -output assets/bin/macos-pill && rm assets/bin/macos-pill-arm64 assets/bin/macos-pill-x64"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
@@ -40,7 +41,8 @@
       "!node_modules/@huggingface/transformers/types/**"
     ],
     "asarUnpack": [
-      "node_modules/uiohook-napi/**"
+      "node_modules/uiohook-napi/**",
+      "assets/bin/**"
     ],
     "mac": {
       "category": "public.app-category.productivity",

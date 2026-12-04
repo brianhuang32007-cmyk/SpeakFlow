@@ -86,7 +86,9 @@ when available.
   **Toggle** to press once to start and again to finish.
 - **Floating button.** Turn it on in the Options card to get a small
   pill that stays on screen above your other apps. Click it to start and stop
-  dictating, and drag it anywhere.
+  dictating, and drag it anywhere. On macOS it is a small native helper
+  (`scripts/macos-pill.swift`), so clicking it never pulls SpeakFlow in front
+  of the app you are typing in.
 - **Connect AI (optional).** Link SpeakFlow to the AI you already use, for
   AI features in the app. Click Connect next to Claude or GPT, or
   both, then choose which one to use. Claude goes

@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const chatgpt = require('./chatgpt');
+const nativePill = require('./pill');
 
 const isMac = process.platform === 'darwin';
 
@@ -400,9 +401,50 @@ function setOverlayBounds(bounds) {
   overlay.setResizable(false);
 }
 
+// On macOS the floating button is the native helper (see pill.js), because a
+// click on an Electron window always brings SpeakFlow to the front. Elsewhere
+// the Electron pill window is used, where a non-focusable window is enough.
+const usesNativePill = () => settings.floatingButton && nativePill.available();
+
+function pillClicked() {
+  if (!settings.floatingButton) return;
+  log('pill-click', { state, native: nativePill.running() });
+  if (state === 'idle') startDictation('button');
+  else if (state === 'recording') stopDictation();
+}
+
+function onNativePillEvent(message) {
+  if (message.event === 'click') {
+    pillClicked();
+  } else if (message.event === 'moved') {
+    // It can be dropped anywhere; only keep it from ending up off a screen.
+    const spot = onScreen({ x: message.x, y: message.y });
+    if (spot.x !== message.x || spot.y !== message.y) nativePill.send({ cmd: 'move', ...spot });
+    saveSettings({ floatingPos: spot });
+  } else if (message.event === 'exit') {
+    log('native-pill-exited');
+    if (usesNativePill()) setTimeout(applyOverlayMode, 1000); // bring it back
+  }
+}
+
 function applyOverlayMode() {
   if (!overlay || overlay.isDestroyed()) return;
   clearTimeout(hideTimer);
+  if (usesNativePill()) {
+    // The Electron window goes back to being hidden and click-through.
+    overlay.hide();
+    overlay.setIgnoreMouseEvents(true);
+    overlay.webContents.send('overlay:update', { floating: false, mode: '' });
+    if (nativePill.start(onNativePillEvent)) {
+      nativePill.send({ cmd: 'move', ...floatingPosition() });
+      nativePill.send({ cmd: 'state', mode: 'idle' });
+      nativePill.send({ cmd: 'show' });
+      log('native-pill-shown');
+      return;
+    }
+    log('native-pill-failed');
+  }
+  nativePill.stop();
   if (settings.floatingButton) {
     setOverlayBounds({ ...floatingPosition(), width: FLOAT_W, height: FLOAT_H });
     overlay.setIgnoreMouseEvents(false);
@@ -432,6 +474,11 @@ let hideTimer = null;
 function showOverlay(mode, text, hideAfterMs) {
   if (!overlay || overlay.isDestroyed()) return;
   clearTimeout(hideTimer);
+  if (nativePill.running()) {
+    nativePill.send({ cmd: 'state', mode, text: text || '' });
+    if (hideAfterMs) hideTimer = setTimeout(hideOverlay, hideAfterMs);
+    return;
+  }
   if (settings.floatingButton) {
     // The floating button shows the state itself and stays where it is.
     overlay.webContents.send('overlay:update', { mode, text });
@@ -451,6 +498,7 @@ function showOverlay(mode, text, hideAfterMs) {
 function hideOverlay() {
   if (!overlay || overlay.isDestroyed()) return;
   clearTimeout(hideTimer);
+  if (nativePill.running()) return nativePill.send({ cmd: 'state', mode: 'idle' });
   overlay.webContents.send('overlay:update', { mode: '' });
   if (settings.floatingButton) return;
   hideTimer = setTimeout(() => overlay.hide(), 160);
@@ -1201,7 +1249,8 @@ ipcMain.on('worker:status', (_e, status) => {
 
 ipcMain.on('worker:level', (_e, level) => {
   if (state !== 'recording') return;
-  if (overlay && !overlay.isDestroyed()) overlay.webContents.send('overlay:update', { level });
+  if (nativePill.running()) nativePill.send({ cmd: 'level', value: level });
+  else if (overlay && !overlay.isDestroyed()) overlay.webContents.send('overlay:update', { level });
 });
 
 ipcMain.handle('dash:state', () => dashboardState());
@@ -1226,10 +1275,7 @@ ipcMain.on('overlay:press', () => {
 });
 
 ipcMain.on('overlay:click', () => {
-  if (!settings.floatingButton) return;
-  log('pill-click', { state });
-  if (state === 'idle') startDictation('button');
-  else if (state === 'recording') stopDictation();
+  pillClicked();
   setTimeout(giveFocusBack, 60);
 });
 ipcMain.on('overlay:drag-start', () => {
@@ -1380,6 +1426,7 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
   // Tray apps keep running with no visible windows.
   app.on('window-all-closed', () => {});
   app.on('will-quit', () => {
+    nativePill.stop();
     if (hookRunning) {
       try { require('uiohook-napi').uIOhook.stop(); } catch {}
     }
