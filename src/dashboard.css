@@ -177,7 +177,7 @@ main {
 .pill svg { width: 16px; height: 16px; }
 .bg-choice { margin: 0 0 0 60px; padding: 3px; backdrop-filter: blur(24px) saturate(160%); background: rgba(9, 16, 26, 0.5); }
 .bg-choice .seg { flex: 0 0 70px; width: 70px; padding: 0; }
-.scene-pill { margin: 0 auto 0 0; width: 176px; justify-content: flex-start; }
+.scene-pill { margin: 0 auto 0 0; width: 150px; justify-content: center; }
 .scene-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Named color choices for the Classic background. Every button is the same
    fixed width, so nothing shifts when the selection or a label changes. */
