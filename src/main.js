@@ -338,7 +338,7 @@ function openDashboard() {
   dashboard = new BrowserWindow({
     width: 1200,
     height: 860,
-    minWidth: 860,
+    minWidth: 980,
     minHeight: 640,
     show: false,
     title: 'SpeakFlow',
