@@ -21,6 +21,7 @@ const held = new Set();    // keys physically down right now
 let lastDownAt = 0;
 let keyRequest = 0;
 let keyError = false;
+let aiPick = null;         // which AI the Connect card is showing: claude or gpt
 
 const COPY_ICON =
   '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" />' +
@@ -152,30 +153,36 @@ function render() {
     b.setAttribute('aria-checked', on);
   });
 
-  // AI clean-up
-  const provider = s.ai.provider;
-  const tool = provider === 'gpt' ? { name: 'Codex', login: 'codex login' } : { name: 'Claude', login: 'claude auth login' };
+  // Connect AI. Pick Claude or GPT, then one button connects it.
+  const connected = s.ai.connected !== 'off' ? s.ai.connected : null;
+  if (!aiPick) aiPick = connected || 'claude';
+  const pick = aiPick;
+  const tool = pick === 'gpt'
+    ? { name: 'GPT', cli: 'Codex command-line tool', login: 'codex login' }
+    : { name: 'Claude', cli: 'Claude Code command-line tool', login: 'claude auth login' };
+  const st = (s.ai.status[pick] && s.ai.status[pick].state) || 'idle';
+  const isConnected = connected === pick && (st === 'ready' || st === 'idle' || st === 'checking');
+  const working = st === 'checking' && !isConnected;
   document.querySelectorAll('#aiChoices .seg').forEach((b) => {
-    const on = b.dataset.ai === provider;
+    const on = b.dataset.ai === pick;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', on);
   });
-  $('aiMeta').textContent = provider === 'off' ? 'Off' : provider === 'gpt' ? 'GPT' : 'Claude';
-  const aiState = provider === 'off' ? 'off' : (s.ai.status && s.ai.status.state) || 'checking';
-  $('aiStatus').className = 'ai-status ' + (aiState === 'ready' ? 'ready' : aiState === 'off' || aiState === 'checking' ? '' : 'warn');
-  $('aiStatusText').textContent = {
-    off: 'Off. Text is typed exactly as you said it.',
-    checking: `Looking for the ${tool.name} command-line tool`,
-    missing: `${tool.name} command-line tool is not installed. Text is typed as you said it.`,
-    'signed-out': `${tool.name} is installed but not signed in. Run "${tool.login}" in Terminal.`,
-    ready: s.ai.failed
-      ? `${tool.name} is installed and signed in. The last clean-up failed, so the original text was used.`
-      : `${tool.name} is installed and signed in.`,
-  }[aiState];
-  $('aiFine').textContent = provider === 'off'
-    ? 'Uses the Claude or Codex command-line tool already on this computer and your existing plan. No API key.'
-    : `Your transcript text is sent to ${provider === 'gpt' ? 'OpenAI' : 'Anthropic'} through that tool. Audio never leaves this computer.`;
-
+  $('aiMeta').textContent = connected ? `Connected to ${connected === 'gpt' ? 'GPT' : 'Claude'}` : 'Not connected';
+  $('aiStatus').className = 'ai-status ' + (isConnected ? 'ready' : st === 'idle' || working ? '' : 'warn');
+  $('aiStatusText').textContent = isConnected
+    ? `Connected to ${tool.name} through your own account. No API key.`
+    : working ? `Connecting to ${tool.name}`
+    : st === 'missing' ? `The ${tool.cli} is not installed on this computer. Install it, then click Connect.`
+    : st === 'signed-out' ? (s.ai.status[pick].loginOpened
+      ? `Finish signing in to ${tool.name} in the Terminal window that opened, then click Connect again.`
+      : `Sign in first: run "${tool.login}" in a terminal, then click Connect.`)
+    : st === 'failed' ? `${tool.name} did not answer. Check your internet connection and click Connect again.`
+    : `Uses the ${tool.cli} on this computer and your existing plan. No API key.`;
+  const button = $('aiConnect');
+  button.textContent = isConnected ? 'Disconnect' : working ? 'Connecting' : 'Connect';
+  button.disabled = working;
+  button.classList.toggle('connected', isConnected);
   // Model
   $('modelChoices').replaceChildren(...s.models.map((m) => {
     const b = document.createElement('button');
@@ -281,8 +288,12 @@ $('keySave').onclick = async () => {
 };
 
 document.querySelectorAll('#aiChoices .seg').forEach((b) => {
-  b.onclick = () => api.dash.set({ ai: b.dataset.ai });
+  b.onclick = () => { aiPick = b.dataset.ai; render(); };
 });
+$('aiConnect').onclick = () => {
+  if (state.ai.connected === aiPick) api.dash.set({ ai: 'off' });
+  else api.dash.connectAi(aiPick);
+};
 $('floatToggle').onchange = (e) => api.dash.set({ floatingButton: e.target.checked });
 $('sceneBtn').onclick = () => window.speakflowScenes.next();
 document.querySelectorAll('#bgChoice .seg').forEach((b) => {

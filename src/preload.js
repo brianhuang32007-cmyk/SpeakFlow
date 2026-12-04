@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('speakflow', {
     setKey: (code) => ipcRenderer.invoke('dash:set-key', code),
     keyInfo: (code) => ipcRenderer.invoke('dash:key-info', code),
     capture: (on) => ipcRenderer.send('dash:capture', on),
-    checkAi: () => ipcRenderer.send('dash:check-ai'),
+    connectAi: (id) => ipcRenderer.send('dash:connect-ai', id),
     backgrounds: () => ipcRenderer.invoke('dash:backgrounds'),
     copy: (text) => ipcRenderer.send('dash:copy', text),
     clearHistory: () => ipcRenderer.send('dash:clear-history'),

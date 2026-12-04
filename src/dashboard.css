@@ -277,7 +277,9 @@ main {
 .ai-status .dot { flex: 0 0 auto; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--text-3); }
 .ai-status.ready .dot { background: #6fe3a1; box-shadow: 0 0 8px #6fe3a1; }
 .ai-status.warn .dot { background: #ffd166; }
-#cardAI .fine { margin-top: 8px; }
+#aiConnect { width: 112px; }
+#aiConnect.connected { background: var(--glass); color: var(--text); box-shadow: var(--edge); }
+#cardAI .ai-status { min-height: 36px; margin-bottom: 10px; }
 .keycaps.recording .keycap { box-shadow: var(--edge), 0 0 0 2px #fff; }
 .key-actions { display: flex; gap: 8px; margin-top: auto; }
 .key-btn { width: 84px; justify-content: center; }

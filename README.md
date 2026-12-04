@@ -87,11 +87,10 @@ when available.
 - **Floating button.** Turn it on in the Options card to get a small
   round button that stays on screen. Click it to start and stop dictating,
   drag it to move it.
-- **AI clean-up (optional, off by default).** Removes filler words and fixes
-  punctuation before the text is typed. It runs through the Claude Code CLI
-  or the OpenAI Codex CLI if one is already installed and signed in on your
-  computer, so it uses your existing plan and needs no API key. When it is
-  on, the transcript text (never audio) is sent to that provider.
+- **Connect AI (optional).** Link SpeakFlow to the AI you already use, for
+  AI features in the app. Pick Claude or GPT and click Connect. It goes
+  through the Claude Code CLI or the OpenAI Codex CLI installed and signed in
+  on your computer, so it uses your existing plan and needs no API key.
 
 ## License
 
