@@ -10,7 +10,7 @@
   let clips = [
     { name: 'Beach at sunset', src: '../assets/backgrounds/beach.webm' },
     { name: 'Forest light', src: '../assets/backgrounds/forest.webm' },
-    { name: 'Rainy town', src: '../assets/backgrounds/rain.webm' },
+    { name: 'Bruges at sunset', src: '../assets/backgrounds/town.webm' },
   ];
 
   let current = Number(new URLSearchParams(location.search).get('scene')) || 0;

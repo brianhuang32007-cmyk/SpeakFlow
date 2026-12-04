@@ -212,6 +212,8 @@ function userBackgrounds() {
   }
 }
 
+const mediaCache = new Map();
+
 function serveAppFiles() {
   protocol.handle('app', async (request) => {
     const rel = decodeURIComponent(new URL(request.url).pathname);
@@ -222,8 +224,14 @@ function serveAppFiles() {
       return new Response('Forbidden', { status: 403 });
     }
     try {
-      const data = await fs.promises.readFile(file);
       const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+      // A player asks for a video in many small ranges. Keep videos in memory
+      // so each request does not re-read the whole file, which causes stutter.
+      let data = mediaCache.get(file);
+      if (!data) {
+        data = await fs.promises.readFile(file);
+        if (type.startsWith('video/')) mediaCache.set(file, data);
+      }
       // Video players ask for byte ranges so they can seek and replay.
       const range = /bytes=(\d*)-(\d*)/.exec(request.headers.get('range') || '');
       if (range && (range[1] || range[2])) {

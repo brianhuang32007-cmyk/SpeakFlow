@@ -1,13 +1,14 @@
 # Background video credits
 
-The clips in this folder come from Pexels. Each was trimmed to about 12
-seconds, re-encoded at 1080p and had its audio removed.
+The clips in this folder come from Pexels. Each was cut to 10 to 14 seconds
+from the 4K original, stabilised, re-encoded (1440p, 10-bit AV1) and had its
+audio removed.
 
 | File | Source | Author |
 | --- | --- | --- |
 | beach.webm | [Beach Waves And Sunset](https://www.pexels.com/video/beach-waves-and-sunset-5363960/) | See the Pexels page |
 | forest.webm | [Sunlight shining through trees in a forest](https://www.pexels.com/video/sunlight-shining-through-trees-in-a-forest-19190654/) | Matthias Groeneveld |
-| rain.webm | [Street During Rain at Night](https://www.pexels.com/video/street-during-rain-at-night-12570193/) | See the Pexels page |
+| town.webm | [Stunning Aerial View of Bruges at Sunset](https://www.pexels.com/video/stunning-aerial-view-of-bruges-at-sunset-31532163/) | See the Pexels page |
 
 These clips are used under the [Pexels License](https://www.pexels.com/license/),
 not the MIT license that covers the code. The Pexels License allows free use
