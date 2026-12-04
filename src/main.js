@@ -795,10 +795,15 @@ const noteFrontAppSoon = () => setTimeout(() => noteFrontApp(true), 350);
 
 const activate = (bundleId) => new Promise((resolve) => execFile('open', ['-b', bundleId], { timeout: 3000 }, () => resolve()));
 
-// If clicking the floating button brought SpeakFlow to the front, hand the
-// screen straight back to the app you were in.
-function giveFocusBack() {
-  if (settings.floatingButton && targetApp) activate(targetApp);
+// Clicking the floating button brings SpeakFlow to the front (macOS does this
+// even for a panel that cannot take keyboard focus). Once the click has been
+// handled, hand the screen back to the app you were in. This must not happen
+// earlier: switching apps mid-press cancels the click.
+async function giveFocusBack() {
+  if (!isMac || !settings.floatingButton || !targetApp) return;
+  if (!OWN_APPS.includes(await frontApp())) return;
+  log('focus-back', { to: targetApp });
+  activate(targetApp);
 }
 
 // Before typing a floating-button dictation, make sure your app is in front.
@@ -1183,13 +1188,14 @@ ipcMain.on('overlay:hover', () => noteFrontApp(true));
 ipcMain.on('overlay:press', () => {
   pillPressedAt = Date.now();
   log('pill-press', { target: targetApp, appActiveMsAgo: becameActiveAt ? pillPressedAt - becameActiveAt : null });
-  if (pillPressedAt - becameActiveAt < 800) giveFocusBack();
 });
 
 ipcMain.on('overlay:click', () => {
   if (!settings.floatingButton) return;
+  log('pill-click', { state });
   if (state === 'idle') startDictation('button');
   else if (state === 'recording') stopDictation();
+  setTimeout(giveFocusBack, 60);
 });
 ipcMain.on('overlay:drag-start', () => {
   if (settings.floatingButton && overlay) dragOrigin = overlay.getPosition();
@@ -1202,6 +1208,7 @@ ipcMain.on('overlay:drag-end', () => {
   if (!dragOrigin || !overlay) return;
   dragOrigin = null;
   placeFloatingButton();
+  setTimeout(giveFocusBack, 60);
 });
 
 ipcMain.handle('dash:backgrounds', () => userBackgrounds());
@@ -1333,7 +1340,6 @@ if (!SELFTEST && !SHOT && !AITEST && !app.requestSingleInstanceLock()) {
   app.on('did-become-active', () => {
     becameActiveAt = Date.now();
     log('became-active', { msAfterPillPress: pillPressedAt ? becameActiveAt - pillPressedAt : null });
-    if (becameActiveAt - pillPressedAt < 1500) giveFocusBack();
   });
   app.on('activate', () => { if (!SELFTEST && !SHOT && !AITEST) openDashboard(); });
   // Tray apps keep running with no visible windows.
