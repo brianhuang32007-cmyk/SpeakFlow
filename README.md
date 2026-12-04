@@ -27,9 +27,8 @@ multilingual model, set the language, try dictation with the on-screen
 button, and see your word counts and recent transcripts. Transcripts are saved
 on your computer only.
 
-The dashboard background is real nature footage that cycles through five
-clips: a shoreline, a fir forest, wildflowers, shells in a tide pool, and a
-waterfall. Click the scene name to skip to the next one.
+The dashboard background is real footage that cycles through three clips: a
+beach at sunset, sunlight in a forest, and a rainy town street at night. Click the scene name to skip to the next one.
 
 To use your own videos, choose **Add background videos** in the tray menu and
 drop `.mp4` or `.webm` files into the folder that opens. They join the
@@ -86,5 +85,5 @@ when available.
 
 ## License
 
-MIT for the code. See [LICENSE](LICENSE). The background clips are public
-domain or Creative Commons; see the credits file above.
+MIT for the code. See [LICENSE](LICENSE). The background clips are from
+Pexels under the Pexels License; see the credits file above.

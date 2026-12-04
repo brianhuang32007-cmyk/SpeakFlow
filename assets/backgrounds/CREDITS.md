@@ -1,14 +1,16 @@
 # Background video credits
 
-The clips in this folder were trimmed to about 12 seconds, re-encoded (1080p,
-or 720p for the tide pool) and had their audio removed. Originals are on Wikimedia Commons.
+The clips in this folder come from Pexels. Each was trimmed to about 12
+seconds, re-encoded at 1080p and had its audio removed.
 
-| File | Source | Author | License |
-| --- | --- | --- | --- |
-| shoreline.webm | [Sunrise high tide on the Oregon Coast](https://commons.wikimedia.org/wiki/File:Sunrise_high_tide_on_the_Oregon_Coast_(38715168302).webm) | Bureau of Land Management Oregon and Washington | Public domain |
-| forest.webm | [Forestry in Western Oregon](https://commons.wikimedia.org/wiki/File:Forestry_in_Western_Oregon_(33028922333).webm) | Bureau of Land Management Oregon and Washington | Public domain |
-| wildflowers.webm | [Mountain Moment: Berkeley Park Flowers](https://commons.wikimedia.org/wiki/File:Mountain_Moment-_Berkeley_Park_Flowers.webm) | Mount Rainier National Park | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| tidepool.webm | [Blueband hermit crab (Pagurus samuelis)](https://commons.wikimedia.org/wiki/File:Blueband_hermit_crab_(Pagurus_samuelis).webm) | Amit Patel | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
-| waterfall.webm | [South Fork Clackamas Wild and Scenic River](https://commons.wikimedia.org/wiki/File:South_Fork_Clackamas_Wild_and_Scenic_River_(27954935884).webm) | Bureau of Land Management Oregon and Washington | Public domain |
+| File | Source | Author |
+| --- | --- | --- |
+| beach.webm | [Beach Waves And Sunset](https://www.pexels.com/video/beach-waves-and-sunset-5363960/) | See the Pexels page |
+| forest.webm | [Sunlight shining through trees in a forest](https://www.pexels.com/video/sunlight-shining-through-trees-in-a-forest-19190654/) | Matthias Groeneveld |
+| rain.webm | [Street During Rain at Night](https://www.pexels.com/video/street-during-rain-at-night-12570193/) | See the Pexels page |
 
-These clips are not covered by the MIT license that applies to the code.
+These clips are used under the [Pexels License](https://www.pexels.com/license/),
+not the MIT license that covers the code. The Pexels License allows free use
+and modification, and does not allow selling unaltered copies or
+redistributing the clips on other stock or wallpaper platforms. If you reuse
+this project, keep the clips as part of the app or replace them with your own.

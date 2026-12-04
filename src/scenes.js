@@ -1,5 +1,5 @@
 // Dashboard background: real nature footage that cycles, one clip after
-// another with a soft crossfade. Five clips ship with the app; any videos the
+// another with a soft crossfade. Three clips ship with the app; any videos the
 // user adds to their backgrounds folder join the rotation.
 (function () {
   const layers = [document.getElementById('bgA'), document.getElementById('bgB')];
@@ -8,11 +8,9 @@
   const STILL_MS = 16000;    // with reduced motion, how long each still frame stays
 
   let clips = [
-    { name: 'Shoreline', src: '../assets/backgrounds/shoreline.webm' },
-    { name: 'Fir forest', src: '../assets/backgrounds/forest.webm' },
-    { name: 'Wildflowers', src: '../assets/backgrounds/wildflowers.webm' },
-    { name: 'Tide pool shells', src: '../assets/backgrounds/tidepool.webm' },
-    { name: 'Waterfall', src: '../assets/backgrounds/waterfall.webm' },
+    { name: 'Beach at sunset', src: '../assets/backgrounds/beach.webm' },
+    { name: 'Forest light', src: '../assets/backgrounds/forest.webm' },
+    { name: 'Rainy town', src: '../assets/backgrounds/rain.webm' },
   ];
 
   let current = Number(new URLSearchParams(location.search).get('scene')) || 0;

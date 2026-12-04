@@ -56,7 +56,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 /* Darkens the footage so white type stays readable on bright clips. */
 .scrim {
   position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(5, 11, 19, 0.62) 0, rgba(5, 11, 19, 0.38) 34%, rgba(5, 11, 19, 0.7) 100%);
+  background: linear-gradient(180deg, rgba(5, 11, 19, 0.52) 0, rgba(5, 11, 19, 0.2) 36%, rgba(5, 11, 19, 0.6) 100%);
 }
 
 /* --------------------------------------------------------------- top bar */
