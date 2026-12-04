@@ -37,7 +37,8 @@
       "!node_modules/@img/**",
       "!node_modules/onnxruntime-web/dist/*.map",
       "!node_modules/@huggingface/transformers/src/**",
-      "!node_modules/@huggingface/transformers/types/**"
+      "!node_modules/@huggingface/transformers/types/**",
+      "!assets/logo.png"
     ],
     "asarUnpack": [
       "node_modules/uiohook-napi/**"
@@ -52,18 +53,21 @@
         "LSUIElement": true,
         "NSMicrophoneUsageDescription": "SpeakFlow listens while you hold the dictation key so it can turn your speech into text. Audio never leaves your computer."
       },
-      "identity": "-"
+      "identity": "-",
+      "icon": "assets/icon.png"
     },
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "icon": "assets/icon.png"
     },
     "linux": {
       "target": [
         "AppImage"
       ],
-      "category": "Utility"
+      "category": "Utility",
+      "icon": "assets/icon.png"
     }
   },
   "author": "SpeakFlow contributors"

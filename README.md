@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" width="160" alt="SpeakFlow logo"></p>
+
 # SpeakFlow
 
 Free, open source voice dictation for your desktop. Hold a key, speak, let go,
