@@ -3,7 +3,7 @@
 // overlay, and pasting the finished text into whatever app is focused.
 const {
   app, BrowserWindow, Tray, Menu, ipcMain, clipboard, nativeImage,
-  protocol, screen, session, shell, systemPreferences,
+  powerSaveBlocker, protocol, screen, session, shell, systemPreferences,
 } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -12,6 +12,14 @@ const { execFile } = require('child_process');
 const chatgpt = require('./chatgpt');
 
 const isMac = process.platform === 'darwin';
+
+// SpeakFlow does its work while another app is in front, usually with no
+// window of its own showing. Chromium and macOS both slow down apps in that
+// state (background throttling, App Nap), which would make the hidden speech
+// engine crawl. These switches keep the hidden window at full speed.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 const ROOT = app.getAppPath();
 const selftestIndex = process.argv.indexOf('--selftest');
 const SELFTEST = selftestIndex !== -1;
@@ -174,9 +182,9 @@ function saveHistory() {
   }
 }
 
-function addHistory(text, seconds, at = Date.now()) {
+function addHistory(text, seconds, at = Date.now(), timing = {}) {
   const words = text.split(/\s+/).filter(Boolean).length;
-  history.items.unshift({ text, at, seconds, words });
+  history.items.unshift({ text, at, seconds, words, ...timing });
   history.items.length = Math.min(history.items.length, 300);
   const key = dayKey(new Date(at));
   history.days[key] = (history.days[key] || 0) + words;
@@ -717,6 +725,14 @@ function modelStatusText() {
   }
 }
 
+// Held from the moment recording starts until the text is typed, so macOS
+// does not put the app to sleep (App Nap) in the middle of a dictation.
+let awakeId = null;
+function stayAwake(on) {
+  if (on && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension');
+  else if (!on && awakeId !== null) { powerSaveBlocker.stop(awakeId); awakeId = null; }
+}
+
 function startDictation(source = 'hotkey') {
   if (state !== 'idle') return;
   if (capturingKey && source === 'hotkey') return;
@@ -725,6 +741,7 @@ function startDictation(source = 'hotkey') {
     return;
   }
   state = 'recording';
+  stayAwake(true);
   recordingStartedAt = Date.now();
   worker.webContents.send('worker:command', { type: 'start' });
   showOverlay('recording', 'Listening');
@@ -744,6 +761,7 @@ function stopDictation() {
 function cancelDictation() {
   if (state !== 'recording') return;
   state = 'idle';
+  stayAwake(false);
   worker.webContents.send('worker:command', { type: 'cancel' });
   hideOverlay();
   refreshTray();
@@ -777,20 +795,25 @@ async function handleResult(result) {
   if (state !== 'transcribing') return;
   if (result.error || !result.text) {
     state = 'idle';
+    stayAwake(false);
     refreshTray();
     return result.error
       ? showOverlay('error', result.error.slice(0, 60), 2500)
       : showOverlay('error', 'Did not catch that', 1200);
   }
   let text = result.text;
+  const polishStarted = Date.now();
   if (settings.polish && settings.ai !== 'off') {
     // Stay busy while the AI works, so a new dictation cannot overlap.
     showOverlay('busy', 'Polishing');
     text = await polish(text);
   }
+  const polishMs = Date.now() - polishStarted;
   state = 'idle';
+  stayAwake(false);
   lastTranscript = text;
-  addHistory(text, result.seconds);
+  // Timings are kept with each transcript so slowness can be traced later.
+  addHistory(text, result.seconds, Date.now(), { ms: result.ms, polishMs, model: settings.model });
   saveHistory();
   hideOverlay();
   pasteText(text);
@@ -1005,7 +1028,7 @@ ipcMain.on('worker:status', (_e, status) => {
     if (status.state === 'ready') {
       console.log('model ready on', status.device);
       const samples = readWav(process.argv[selftestIndex + 1]);
-      worker.webContents.send('worker:command', { type: 'transcribe', samples, language: 'en' });
+      worker.webContents.send('worker:command', { type: 'transcribe', samples, language: process.argv.includes('--lang') ? process.argv[process.argv.indexOf('--lang') + 1] : 'en' });
     }
     return;
   }
