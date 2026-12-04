@@ -2,7 +2,7 @@
 // Owns the tray menu, the global hold-to-talk key, the small "listening"
 // overlay, and pasting the finished text into whatever app is focused.
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, clipboard, nativeImage,
+  app, BrowserWindow, Tray, Menu, ipcMain, clipboard, ClipboardItem, nativeImage,
   powerSaveBlocker, protocol, screen, session, shell, systemPreferences,
 } = require('electron');
 const fs = require('fs');
@@ -128,6 +128,9 @@ function log(event, details = {}) {
     fs.appendFileSync(file, new Date().toISOString() + ' ' + event + ' ' + JSON.stringify(details) + '\n');
   } catch {}
 }
+
+process.on('unhandledRejection', (err) => log('unhandled-rejection', { message: String(err && err.stack || err) }));
+process.on('uncaughtException', (err) => log('uncaught-exception', { message: String(err && err.stack || err) }));
 
 // ----------------------------------------------------------------- settings
 
@@ -863,32 +866,55 @@ function cancelDictation() {
 }
 
 // Puts the text where the cursor is: copy it, press Cmd/Ctrl+V, then put the
-// old clipboard back. Returns false when macOS has not allowed SpeakFlow to
-// press keys; the text is then left on the clipboard to paste by hand.
-function pasteText(text) {
+// old clipboard back. Resolves to false when macOS has not allowed SpeakFlow
+// to press keys; the text is then left on the clipboard to paste by hand.
+//
+// Electron's clipboard here is the promise-based one (read, readText, write,
+// writeText, has, clear). The older readHTML / readImage / writeImage calls do
+// not exist, and calling them throws.
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Items from clipboard.read() cannot be written back as they are, so copy out
+// every format first and rebuild the items when restoring.
+async function snapshotClipboard() {
+  const copies = [];
+  for (const item of await clipboard.read()) {
+    const data = {};
+    for (const type of item.types) {
+      try { data[type] = await item.getType(type); } catch {}
+    }
+    if (Object.keys(data).length) copies.push(data);
+  }
+  return copies;
+}
+
+async function restoreClipboard(copies) {
+  if (!copies || !copies.length) return clipboard.clear();
+  await clipboard.write(copies.map((data) => new ClipboardItem(data)));
+}
+
+async function pasteText(text) {
   if (!accessibilityGranted()) {
-    clipboard.writeText(text);
+    await clipboard.writeText(text);
     return false;
   }
   const { uIOhook, UiohookKey } = require('uiohook-napi');
   // Remember what was on the clipboard so dictating does not wipe it.
-  const saved = {
-    text: clipboard.readText(),
-    html: clipboard.readHTML(),
-    image: clipboard.readImage(),
-  };
-  clipboard.writeText(text + ' ');
-  setTimeout(() => {
-    ignoreKeysUntil = Date.now() + 250;
-    pasteEcho = [];
-    uIOhook.keyTap(UiohookKey.V, [isMac ? UiohookKey.Meta : UiohookKey.Ctrl]);
-    // The listener should see the keystroke we just sent (3675 or 29, then 47).
-    setTimeout(() => frontApp().then((front) => log('paste-sent', { keysSeen: pasteEcho, frontNow: front })), 300);
-  }, 80);
-  setTimeout(() => {
-    if (!saved.image.isEmpty()) clipboard.writeImage(saved.image);
-    else if (saved.text || saved.html) clipboard.write({ text: saved.text, html: saved.html });
-    else clipboard.clear();
+  let saved = null;
+  try { saved = await snapshotClipboard(); } catch {}
+  await clipboard.writeText(text + ' ');
+  await sleep(80);
+  ignoreKeysUntil = Date.now() + 250;
+  pasteEcho = [];
+  uIOhook.keyTap(UiohookKey.V, [isMac ? UiohookKey.Meta : UiohookKey.Ctrl]);
+  // The listener should see the keystroke we just sent (3675 or 29, then 47).
+  setTimeout(() => frontApp().then((front) => log('paste-sent', { keysSeen: pasteEcho, frontNow: front })), 300);
+  setTimeout(async () => {
+    try {
+      await restoreClipboard(saved);
+    } catch (err) {
+      log('clipboard-restore-failed', { message: String(err && err.message) });
+    }
   }, 1200);
   return true;
 }
@@ -932,8 +958,17 @@ async function handleResult(result) {
   addHistory(text, result.seconds, Date.now(), { ms: result.ms, polishMs, model: settings.model });
   saveHistory();
   hideOverlay();
-  const where = await returnToTargetApp();
-  const typed = pasteText(text);
+  let where = { front: null, switched: false };
+  let typed = false;
+  try {
+    where = await returnToTargetApp();
+    typed = await pasteText(text);
+  } catch (err) {
+    // Never fail silently here: this is the step that delivers the text.
+    log('paste-error', { message: String(err && err.stack || err) });
+    showOverlay('error', 'Could not type the text', 3000);
+    return refreshTray();
+  }
   log('paste', {
     source: dictationSource, words: text.split(/\s+/).length, ms: result.ms, polishMs,
     frontBefore: where.front, switchedTo: where.switched ? targetApp : null, target: targetApp,
