@@ -29,8 +29,8 @@ on your computer only.
 
 The dashboard background is real footage that cycles through three clips: a
 beach at sunset, sunlight in a forest, and the old town of Bruges from the air. Click the scene name to skip to the next one. Prefer no
-video? Switch from **Scenes** to **Classic** for a plain background in cyan
-and orange hues.
+video? Switch from **Scenes** to **Classic** for a plain two-color background, with six
+color pairs to choose from.
 
 To use your own videos, choose **Add background videos** in the tray menu and
 drop `.mp4` or `.webm` files into the folder that opens. They join the

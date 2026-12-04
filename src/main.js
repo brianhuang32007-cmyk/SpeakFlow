@@ -64,7 +64,7 @@ const LANGUAGES = [
   ['hi', 'Hindi'], ['pt', 'Portuguese'],
 ];
 
-const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', launchAtLogin: false, background: 'video' };
+const DEFAULTS = { hotkey: 'AltRight', model: 'base.en', language: 'auto', launchAtLogin: false, background: 'video', classicHue: 'cyan-orange' };
 
 // ----------------------------------------------------------------- settings
 
@@ -392,6 +392,7 @@ function applySettings(patch) {
   if (HOTKEYS.some((h) => h.id === patch.hotkey)) clean.hotkey = patch.hotkey;
   if (LANGUAGES.some(([code]) => code === patch.language)) clean.language = patch.language;
   if (patch.background === 'video' || patch.background === 'classic') clean.background = patch.background;
+  if (typeof patch.classicHue === 'string' && /^[a-z-]{1,30}$/.test(patch.classicHue)) clean.classicHue = patch.classicHue;
   if (typeof patch.launchAtLogin === 'boolean' && app.isPackaged) {
     app.setLoginItemSettings({ openAtLogin: patch.launchAtLogin });
     clean.launchAtLogin = patch.launchAtLogin;
@@ -726,6 +727,7 @@ if (!SELFTEST && !SHOT && !app.requestSingleInstanceLock()) {
       hookRunning = true;
       if (DEMO) lastTranscript = '';
       if (process.argv.includes('--classic')) settings.background = 'classic';
+      if (process.argv.includes('--hue')) settings.classicHue = process.argv[process.argv.indexOf('--hue') + 1];
       else if (sceneArgGiven()) settings.background = 'video';
       openDashboard();
       dashboard.webContents.once('did-finish-load', () => {

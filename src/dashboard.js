@@ -4,6 +4,16 @@ const api = window.speakflow;
 const $ = (id) => document.getElementById(id);
 
 let state = null;
+
+// Color pairs for the Classic background (red, green, blue values).
+const HUES = [
+  { id: 'cyan-orange', name: 'Cyan and orange', a: '20, 196, 224', b: '255, 132, 62' },
+  { id: 'green-violet', name: 'Green and violet', a: '52, 211, 153', b: '139, 92, 246' },
+  { id: 'indigo-pink', name: 'Indigo and pink', a: '99, 102, 241', b: '244, 114, 182' },
+  { id: 'gold-red', name: 'Gold and red', a: '250, 204, 21', b: '239, 68, 68' },
+  { id: 'blue-teal', name: 'Blue and teal', a: '56, 189, 248', b: '45, 212, 191' },
+  { id: 'rose-amber', name: 'Rose and amber', a: '251, 113, 133', b: '251, 191, 36' },
+];
 let localTranscript = '';
 
 const COPY_ICON =
@@ -98,6 +108,22 @@ function render() {
   document.body.classList.toggle('bg-classic', classic);
   window.speakflowScenes.setMode(classic ? 'classic' : 'video');
   $('sceneBtn').hidden = classic;
+  const hue = HUES.find((h) => h.id === s.settings.classicHue) || HUES[0];
+  document.body.style.setProperty('--hue-a', hue.a);
+  document.body.style.setProperty('--hue-b', hue.b);
+  $('hueChoice').hidden = !classic;
+  $('hueChoice').replaceChildren(...HUES.map((h) => {
+    const b = document.createElement('button');
+    b.className = 'hue' + (h.id === hue.id ? ' on' : '');
+    b.style.setProperty('--a', h.a);
+    b.style.setProperty('--b', h.b);
+    b.title = h.name;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', h.name);
+    b.setAttribute('aria-checked', h.id === hue.id);
+    b.onclick = () => api.dash.set({ classicHue: h.id });
+    return b;
+  }));
   document.querySelectorAll('#bgChoice .seg').forEach((b) => {
     const on = (b.dataset.bg === 'classic') === classic;
     b.classList.toggle('on', on);
